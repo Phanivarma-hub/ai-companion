@@ -16,6 +16,9 @@ from gmail.token_manager import load_token, delete_token
 
 from memory.memory_manager import get_memory_context, process_incoming_message_for_memory
 from config import config_manager
+import personality.personality_manager as pm
+from notes.note_manager import list_all_notes, read_note_content, save_markdown_note, update_markdown_note, delete_markdown_note
+from notes.reminder_manager import list_reminders, add_reminder, delete_reminder, complete_reminder
 
 # Ensure the workspace and logs directory are created on startup
 os.makedirs(SAFE_ROOT, exist_ok=True)
@@ -113,10 +116,44 @@ class SettingsUpdateRequest(BaseModel):
     developer_mode: Optional[bool] = None
     research_enabled: Optional[bool] = None
     theme: Optional[str] = None
+    active_personality: Optional[str] = None
 
 class TestKeyRequest(BaseModel):
     provider: str
     api_key: str
+
+class SetActivePersonalityRequest(BaseModel):
+    id: str
+
+class PersonalityCreateUpdateRequest(BaseModel):
+    id: str
+    name: str
+    description: str
+    author: Optional[str] = "User"
+    version: Optional[str] = "1.0"
+    voice: str
+    system_prompt: str
+    rules: str
+    tags: Optional[list] = []
+
+class NoteCreateRequest(BaseModel):
+    title: str
+    content: str
+
+class NoteUpdateRequest(BaseModel):
+    filename: str
+    title: str
+    content: str
+
+class NoteDeleteRequest(BaseModel):
+    filename: str
+
+class ReminderCreateRequest(BaseModel):
+    datetime: str
+    note: str
+
+class ReminderDeleteRequest(BaseModel):
+    id: str
 
 # 5. REST Endpoints
 @app.get("/health")
@@ -140,6 +177,7 @@ async def get_settings():
         "developer_mode": config_manager.get("developer_mode"),
         "research_enabled": config_manager.get("research_enabled"),
         "theme": config_manager.get("theme") or "dark",
+        "active_personality": config_manager.get("active_personality") or "meiko",
         "gemini_configured": bool(config_manager.get("gemini_api_key")),
         "serper_configured": bool(config_manager.get("serper_api_key")),
         "google_oauth_configured": bool(config_manager.get("google_client_id") and config_manager.get("google_client_secret"))
@@ -259,6 +297,151 @@ async def process_message_endpoint(req: MessageProcessRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to process message for memory: {str(e)}")
 
+@app.get("/personalities")
+async def get_personalities():
+    """
+    Returns all personalities (built-in + custom).
+    """
+    try:
+        return pm.list_personalities()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/personalities/active")
+async def get_active_personality():
+    """
+    Returns active personality details.
+    """
+    try:
+        return pm.get_active_personality()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/personalities/active")
+async def set_active_personality(req: SetActivePersonalityRequest):
+    """
+    Sets active personality.
+    """
+    success, err = pm.set_active_personality(req.id)
+    if not success:
+        raise HTTPException(status_code=400, detail=err)
+    return {"success": True}
+
+@app.post("/personalities/create")
+async def create_personality(req: PersonalityCreateUpdateRequest):
+    """
+    Creates custom personality.
+    """
+    success, err = pm.create_personality(req.dict())
+    if not success:
+        raise HTTPException(status_code=400, detail=err)
+    return {"success": True}
+
+@app.post("/personalities/update")
+async def update_personality(req: PersonalityCreateUpdateRequest):
+    """
+    Updates custom personality.
+    """
+    success, err = pm.update_personality(req.id, req.dict())
+    if not success:
+        raise HTTPException(status_code=400, detail=err)
+    return {"success": True}
+
+@app.post("/personalities/delete")
+async def delete_personality(req: SetActivePersonalityRequest):
+    """
+    Deletes custom personality.
+    """
+    success, err = pm.delete_personality(req.id)
+    if not success:
+        raise HTTPException(status_code=400, detail=err)
+    return {"success": True}
+
+@app.get("/personalities/active/prompt")
+async def get_active_prompt():
+    """
+    Returns the dynamically compiled prompt instructions (System Prompt + Rules + User Memory).
+    """
+    try:
+        prompt_str = pm.build_active_prompt()
+        return {"prompt": prompt_str}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# Notes Endpoints
+@app.get("/notes")
+async def get_notes():
+    """Lists all saved notes."""
+    try:
+        return {"success": True, "notes": list_all_notes()}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to list notes: {str(e)}")
+
+@app.get("/notes/content")
+async def get_note_content(filename: str):
+    """Retrieves full note content by filename."""
+    res = read_note_content(filename)
+    if not res["success"]:
+        raise HTTPException(status_code=404, detail=res["message"])
+    return res
+
+@app.post("/notes")
+async def create_note(req: NoteCreateRequest):
+    """Creates a new note."""
+    res = save_markdown_note(req.title, req.content)
+    if not res["success"]:
+        raise HTTPException(status_code=500, detail=res["message"])
+    return res
+
+@app.post("/notes/update")
+async def update_note(req: NoteUpdateRequest):
+    """Updates an existing note."""
+    res = update_markdown_note(req.filename, req.title, req.content)
+    if not res["success"]:
+        raise HTTPException(status_code=500, detail=res["message"])
+    return res
+
+@app.post("/notes/delete")
+async def delete_note(req: NoteDeleteRequest):
+    """Deletes a note."""
+    res = delete_markdown_note(req.filename)
+    if not res["success"]:
+        raise HTTPException(status_code=500, detail=res["message"])
+    return res
+
+# Reminders Endpoints
+@app.get("/reminders")
+async def get_reminders_endpoint():
+    """Lists active scheduled reminders."""
+    try:
+        return {"success": True, "reminders": list_reminders(include_completed=False)}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to list reminders: {str(e)}")
+
+@app.post("/reminders")
+async def create_reminder(req: ReminderCreateRequest):
+    """Creates a new scheduled reminder."""
+    res = add_reminder(req.datetime, req.note)
+    if not res["success"]:
+        raise HTTPException(status_code=400, detail=res["message"])
+    return res
+
+@app.post("/reminders/delete")
+async def delete_reminder_endpoint(req: ReminderDeleteRequest):
+    """Deletes a scheduled reminder."""
+    res = delete_reminder(req.id)
+    if not res["success"]:
+        raise HTTPException(status_code=404, detail=res["message"])
+    return res
+
+@app.post("/reminders/complete")
+async def complete_reminder_endpoint(req: ReminderDeleteRequest):
+    """Marks a reminder as completed."""
+    res = complete_reminder(req.id)
+    if not res["success"]:
+        raise HTTPException(status_code=404, detail=res["message"])
+    return res
+
 # 6. OAuth Authentication Endpoints
 @app.get("/auth/status")
 async def auth_status():
@@ -361,8 +544,8 @@ SUCCESS_HTML = """
   <div class="card">
     <div class="icon">✓</div>
     <h1>Google Account Connected</h1>
-    <p>Your Gmail account has been linked successfully.<br>You can now close this window and return to Dhana AI.</p>
-    <a href="#" class="btn" onclick="window.close()">Return To Dhana</a>
+    <p>Your Gmail account has been linked successfully.<br>You can now close this window and return to Meiko.</p>
+    <a href="#" class="btn" onclick="window.close()">Return To Meiko</a>
   </div>
 </body>
 </html>

@@ -74,6 +74,18 @@ export class StatusIndicator {
         text = 'Reading Notes...';
         icon = '📖';
         break;
+      case 'schedule_reminder':
+        text = 'Scheduling Reminder...';
+        icon = '⏰';
+        break;
+      case 'get_reminders':
+        text = 'Fetching Reminders...';
+        icon = '📋';
+        break;
+      case 'delete_reminder':
+        text = 'Cancelling Reminder...';
+        icon = '🗑️';
+        break;
       case 'read_emails':
         text = 'Reading Emails...';
         icon = '📧';

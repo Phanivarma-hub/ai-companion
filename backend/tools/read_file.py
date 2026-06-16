@@ -2,12 +2,12 @@ import os
 from typing import Dict, Any
 from security import validate_path
 
-MAX_FILE_SIZE = 1 * 1024 * 1024  # 1MB in bytes
+MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB in bytes
 
 def read_file(path: str) -> Dict[str, Any]:
     """
-    Reads a text file inside the sandboxed workspace.
-    Rejects files larger than 1MB and rejects binary files.
+    Reads a text file from the system.
+    Rejects files larger than 10MB and rejects binary files.
     """
     if not path:
         return {"success": False, "message": "File path is required.", "data": {}}

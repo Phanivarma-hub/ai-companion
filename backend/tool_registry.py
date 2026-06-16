@@ -23,6 +23,7 @@ from tools.send_whatsapp_message import send_whatsapp_message
 from memory.memory_manager import save_core_memory, retrieve_memory
 from notes.save_note import save_note
 from notes.read_notes import read_notes
+from notes.reminder_tools import schedule_reminder, get_reminders, remove_reminder as delete_reminder
 from gmail.read_emails import read_emails
 from gmail.summarize_emails import summarize_emails
 
@@ -65,6 +66,9 @@ TOOL_RISK_CLASSIFICATION = {
     "retrieve_memory": "safe",
     "save_note": "safe",
     "read_notes": "safe",
+    "schedule_reminder": "safe",
+    "get_reminders": "safe",
+    "delete_reminder": "safe",
     "read_emails": "warning",
     "summarize_emails": "warning",
     
@@ -103,6 +107,9 @@ TOOL_HANDLERS: Dict[str, Callable[..., Dict[str, Any]]] = {
     "retrieve_memory": retrieve_memory,
     "save_note": save_note,
     "read_notes": read_notes,
+    "schedule_reminder": schedule_reminder,
+    "get_reminders": get_reminders,
+    "delete_reminder": delete_reminder,
     "read_emails": read_emails,
     "summarize_emails": summarize_emails,
     
@@ -272,6 +279,27 @@ TOOL_METADATA = {
     },
     "read_notes": {
         "name": "read_notes",
+        "category": "notes",
+        "risk": "safe",
+        "execution": "backend",
+        "requires_confirmation": False
+    },
+    "schedule_reminder": {
+        "name": "schedule_reminder",
+        "category": "notes",
+        "risk": "safe",
+        "execution": "backend",
+        "requires_confirmation": False
+    },
+    "get_reminders": {
+        "name": "get_reminders",
+        "category": "notes",
+        "risk": "safe",
+        "execution": "backend",
+        "requires_confirmation": False
+    },
+    "delete_reminder": {
+        "name": "delete_reminder",
         "category": "notes",
         "risk": "safe",
         "execution": "backend",
@@ -707,6 +735,46 @@ GEMINI_TOOL_SCHEMAS = [
                     "description": "Optional search term to filter notes"
                 }
             }
+        }
+    },
+    {
+        "name": "schedule_reminder",
+        "description": "Schedule a reminder. The time must be an absolute ISO 8601 formatted datetime (e.g. YYYY-MM-DDTHH:MM:SS) resolved using the current system time provided in the instructions.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "datetime": {
+                    "type": "string",
+                    "description": "The absolute target date and time in ISO 8601 format (YYYY-MM-DDTHH:MM:SS) when the reminder should trigger."
+                },
+                "note": {
+                    "type": "string",
+                    "description": "The reminder note message (e.g. 'call john', 'take pills')."
+                }
+            },
+            "required": ["datetime", "note"]
+        }
+    },
+    {
+        "name": "get_reminders",
+        "description": "List all active, untriggered scheduled reminders.",
+        "parameters": {
+            "type": "object",
+            "properties": {}
+        }
+    },
+    {
+        "name": "delete_reminder",
+        "description": "Delete or cancel a scheduled reminder by its unique ID.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "description": "The unique ID of the reminder to delete."
+                }
+            },
+            "required": ["id"]
         }
     },
     {

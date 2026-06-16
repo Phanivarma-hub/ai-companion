@@ -16,7 +16,7 @@ def draft_email(recipient: str, purpose: str, tone: str, subject: Optional[str] 
         else:
             # Fallback subject
             words = purpose.split()
-            subject = " ".join(words[:4]).capitalize() + "..." if words else "Regarding Dhana AI"
+            subject = " ".join(words[:4]).capitalize() + "..." if words else "Regarding Meiko"
 
     # 2. Generate Email Body based on purpose and tone
     body = ""

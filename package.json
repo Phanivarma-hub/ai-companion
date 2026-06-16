@@ -13,7 +13,7 @@
     "companion",
     "electron"
   ],
-  "author": "Dhana AI Team",
+  "author": "Meiko Team",
   "license": "ISC",
   "dependencies": {
     "electron-store": "^8.1.0"

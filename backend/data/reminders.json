@@ -1,0 +1,16 @@
+[
+    {
+        "id": "400b95c8",
+        "datetime": "2026-06-16T16:22:00",
+        "note": "Take your medication.",
+        "completed": true,
+        "created_at": "2026-06-16T21:50:46.140145"
+    },
+    {
+        "id": "933c9801",
+        "datetime": "2026-06-16T22:00:00",
+        "note": "Reminder at 10 PM.",
+        "completed": true,
+        "created_at": "2026-06-16T21:51:35.735077"
+    }
+]

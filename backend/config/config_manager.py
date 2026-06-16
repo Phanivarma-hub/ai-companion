@@ -6,7 +6,7 @@ import threading
 
 class ConfigManager:
     """
-    Centralized configuration manager for Dhana AI.
+    Centralized configuration manager for Meiko.
     Handles defaults, cross-platform settings paths, atomic writes, backup, 
     and automatic migration from development .env files.
     """
@@ -43,21 +43,22 @@ class ConfigManager:
                 "voice_enabled": True,
                 "developer_mode": False,
                 "research_enabled": True,
-                "theme": "dark"
+                "theme": "dark",
+                "active_personality": "meiko"
             }
 
     def _determine_config_dir(self):
-        is_prod = os.environ.get("DHANA_PROD") == "1"
+        is_prod = os.environ.get("MEIKO_PROD") == "1"
         if is_prod:
             if sys.platform.startswith("win"):
                 appdata = os.environ.get("APPDATA")
                 if not appdata:
                     appdata = os.path.expanduser("~\\AppData\\Roaming")
-                return os.path.join(appdata, "DhanaAI")
+                return os.path.join(appdata, "Meiko")
             elif sys.platform == "darwin":
-                return os.path.expanduser("~/Library/Application Support/DhanaAI")
+                return os.path.expanduser("~/Library/Application Support/Meiko")
             else:
-                return os.path.expanduser("~/.config/DhanaAI")
+                return os.path.expanduser("~/.config/Meiko")
         else:
             # Development: backend/config/
             return os.path.dirname(os.path.abspath(__file__))

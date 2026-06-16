@@ -1,0 +1,11 @@
+{
+  "facts": [
+    {
+      "category": "preference",
+      "key": "favorite_food",
+      "value": "biryani",
+      "importance": 5,
+      "timestamp": "2026-06-16 21:21:44"
+    }
+  ]
+}

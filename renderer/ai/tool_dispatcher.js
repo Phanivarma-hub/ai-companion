@@ -42,6 +42,9 @@ const LOCAL_TOOL_METADATA = {
   // Notes Tools
   "save_note":              { execution: "backend", category: "notes", risk: "safe", requires_confirmation: false },
   "read_notes":             { execution: "backend", category: "notes", risk: "safe", requires_confirmation: false },
+  "schedule_reminder":      { execution: "backend", category: "notes", risk: "safe", requires_confirmation: false },
+  "get_reminders":          { execution: "backend", category: "notes", risk: "safe", requires_confirmation: false },
+  "delete_reminder":        { execution: "backend", category: "notes", risk: "safe", requires_confirmation: false },
 
   // Gmail Read & Summarize Tools
   "read_emails":            { execution: "backend", category: "gmail", risk: "warning", requires_confirmation: false },

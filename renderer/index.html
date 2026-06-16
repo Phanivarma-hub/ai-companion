@@ -84,35 +84,77 @@
 
       <!-- Live Transcripts and Unified Conversation Panel -->
       <div class="console-panel chat-interface-panel">
-        <div class="panel-header">
-          <span>CONVERSATION PANEL</span>
+        <div class="panel-header tabs-header" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 24px; min-height: 60px;">
+          <div class="panel-tabs" style="display: flex; gap: 10px;">
+            <button class="panel-tab-btn active" id="tab-btn-chat" style="background: transparent; border: none; color: var(--accent-cyan); font-family: var(--font-display); font-size: 0.9rem; font-weight: 700; letter-spacing: 1px; cursor: pointer; padding: 8px 16px; border-bottom: 2px solid var(--accent-cyan); transition: all 0.3s ease;">CHAT</button>
+            <button class="panel-tab-btn" id="tab-btn-notes" style="background: transparent; border: none; color: var(--text-secondary); font-family: var(--font-display); font-size: 0.9rem; font-weight: 700; letter-spacing: 1px; cursor: pointer; padding: 8px 16px; border-bottom: 2px solid transparent; transition: all 0.3s ease;">NOTES & REMINDERS</button>
+          </div>
           <button class="clear-btn" id="clear-logs-btn">Clear Chat</button>
         </div>
         
-        <!-- Conversation Message Area -->
-        <div class="chat-messages" id="chat-messages">
-          <!-- Chat messages render dynamically here -->
-        </div>
+        <!-- Tab Content 1: Chat -->
+        <div class="tab-content-wrapper active" id="tab-content-chat" style="display: flex; flex-direction: column; flex: 1; min-height: 0;">
+          <!-- Conversation Message Area -->
+          <div class="chat-messages" id="chat-messages">
+            <!-- Chat messages render dynamically here -->
+          </div>
 
-        <!-- Debug logs container (hidden by default, toggled via settings) -->
-        <div class="developer-logs-panel hidden" id="developer-logs-panel">
-          <div class="dev-logs-header">DEVELOPER LOGS</div>
-          <div class="log-output" id="log-output">
-            <div class="log-entry system-entry">System ready. Enable Debug Mode in Settings to view console logs.</div>
+          <!-- Debug logs container (hidden by default, toggled via settings) -->
+          <div class="developer-logs-panel hidden" id="developer-logs-panel">
+            <div class="dev-logs-header">DEVELOPER LOGS</div>
+            <div class="developer-hud hidden" id="developer-hud" style="display: flex; gap: 15px; padding: 10px 15px; background: rgba(255, 255, 255, 0.02); border-bottom: 1px solid var(--border-light); font-size: 0.8rem; color: var(--text-secondary); flex-wrap: wrap;">
+              <div>Personality: <span id="hud-personality" style="color: var(--accent-cyan); font-weight: 600;">Meiko</span></div>
+              <div>Voice: <span id="hud-voice" style="color: var(--accent-purple); font-weight: 600;">Aoede</span></div>
+              <div>Prompt Size: <span id="hud-prompt-size" style="font-family: monospace; color: var(--text-primary);">0 chars</span></div>
+              <div>Memory Entries: <span id="hud-memory-entries" style="font-family: monospace; color: var(--text-primary);">0</span></div>
+            </div>
+            <div class="log-output" id="log-output">
+              <div class="log-entry system-entry">System ready. Enable Debug Mode in Settings to view console logs.</div>
+            </div>
+          </div>
+
+          <!-- Multiline Input Box Area -->
+          <div class="chat-input-area">
+            <textarea id="chat-textarea" placeholder="Type a message..." rows="1" autocomplete="off"></textarea>
+            <div class="input-actions">
+              <button class="chat-btn send-chat-btn" id="chat-send-btn" title="Send Message">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </button>
+              <button class="chat-btn mic-chat-btn" id="chat-mic-btn" title="Mute Microphone">
+                <svg id="chat-mic-icon-unmuted" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                <svg id="chat-mic-icon-muted" class="hidden" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v1.7a7 7 0 0 0 12 5.06"/><path d="M9.19 3.54A3 3 0 0 1 15 5v3.45"/><path d="M10.38 10.38A3 3 0 0 0 12 12v0a3 3 0 0 0 1.62-.48"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- Multiline Input Box Area -->
-        <div class="chat-input-area">
-          <textarea id="chat-textarea" placeholder="Type a message..." rows="1" autocomplete="off"></textarea>
-          <div class="input-actions">
-            <button class="chat-btn send-chat-btn" id="chat-send-btn" title="Send Message">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-            </button>
-            <button class="chat-btn mic-chat-btn" id="chat-mic-btn" title="Mute Microphone">
-              <svg id="chat-mic-icon-unmuted" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-              <svg id="chat-mic-icon-muted" class="hidden" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v1.7a7 7 0 0 0 12 5.06"/><path d="M9.19 3.54A3 3 0 0 1 15 5v3.45"/><path d="M10.38 10.38A3 3 0 0 0 12 12v0a3 3 0 0 0 1.62-.48"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-            </button>
+        <!-- Tab Content 2: Notes & Reminders -->
+        <div class="tab-content-wrapper hidden" id="tab-content-notes" style="display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 20px;">
+          <div class="notes-reminders-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; height: 100%; min-height: 0;">
+            <!-- Notes Section -->
+            <div class="notes-column" style="display: flex; flex-direction: column; height: 100%; min-height: 0; background: rgba(10, 12, 22, 0.2); border: 1px solid var(--border-light); border-radius: 16px; padding: 15px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h4 style="font-family: var(--font-display); font-size: 0.95rem; font-weight: 700; letter-spacing: 1px; color: var(--accent-cyan);">MY NOTES</h4>
+                <button id="add-note-btn-trigger" style="background: rgba(0, 245, 255, 0.08); border: 1px solid rgba(0, 245, 255, 0.2); color: var(--accent-cyan); padding: 5px 12px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease;">+ New Note</button>
+              </div>
+              <input type="text" id="notes-search-box" placeholder="Search notes..." style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 8px 12px; color: var(--text-primary); font-size: 0.85rem; margin-bottom: 12px;">
+              <div id="notes-list-container" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px;">
+                <!-- Dynamically filled -->
+                <div style="text-align: center; color: var(--text-dim); margin-top: 30px; font-size: 0.85rem;">No notes saved yet.</div>
+              </div>
+            </div>
+
+            <!-- Reminders Section -->
+            <div class="reminders-column" style="display: flex; flex-direction: column; height: 100%; min-height: 0; background: rgba(10, 12, 22, 0.2); border: 1px solid var(--border-light); border-radius: 16px; padding: 15px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h4 style="font-family: var(--font-display); font-size: 0.95rem; font-weight: 700; letter-spacing: 1px; color: var(--accent-purple);">REMINDERS</h4>
+                <button id="add-reminder-btn-trigger" style="background: rgba(171, 71, 188, 0.08); border: 1px solid rgba(171, 71, 188, 0.2); color: var(--accent-purple); padding: 5px 12px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease;">+ Add Reminder</button>
+              </div>
+              <div id="reminders-list-container" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px;">
+                <!-- Dynamically filled -->
+                <div style="text-align: center; color: var(--text-dim); margin-top: 30px; font-size: 0.85rem;">No active reminders.</div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -179,6 +221,15 @@
             <input type="password" id="settings-google-client-secret" placeholder="Enter Client Secret..." autocomplete="off">
             <button type="button" class="icon-toggle-btn" id="toggle-google-secret-visibility" title="Toggle Visibility">👁</button>
           </div>
+        </div>
+
+        <!-- Personalities selection -->
+        <div class="settings-divider">Personalities</div>
+        <div class="settings-group">
+          <div class="personalities-list" id="personalities-list">
+            <!-- Rendered dynamically -->
+          </div>
+          <button type="button" class="save-settings-btn" id="create-personality-btn-trigger" style="margin-top: 8px; width: 100%; background: rgba(0, 245, 255, 0.08); border-color: rgba(0, 245, 255, 0.2); color: var(--accent-cyan); display: flex; align-items: center; justify-content: center; gap: 6px;">+ Create Personality</button>
         </div>
 
         <!-- Voice & Model Settings -->
@@ -339,6 +390,109 @@
         <button class="tool-modal-btn cancel" id="tool-modal-cancel">Cancel</button>
         <button class="tool-modal-btn confirm" id="tool-modal-confirm">Confirm</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Create/Edit Personality Modal -->
+  <div class="tool-modal-backdrop" id="personality-modal-backdrop">
+    <div class="tool-modal" id="personality-modal" style="width: 500px; max-width: 95%; max-height: 90vh; overflow-y: auto; text-align: left;">
+      <h2 class="tool-modal-title" id="personality-modal-title" style="margin-bottom: 15px;">Create Personality</h2>
+      
+      <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
+        <input type="hidden" id="personality-form-mode" value="create">
+        <input type="hidden" id="personality-form-id">
+        
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="personality-name" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Name</label>
+          <input type="text" id="personality-name" placeholder="Name (e.g. Cyber Mentor)" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary);">
+        </div>
+
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="personality-description" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Description</label>
+          <input type="text" id="personality-description" placeholder="Brief description (e.g. Advanced security tutor)" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary);">
+        </div>
+
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="personality-voice" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Voice</label>
+          <select id="personality-voice" style="width: 100%; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary); font-family: inherit;">
+            <option value="Aoede">Aoede (Expressive Female)</option>
+            <option value="Puck">Puck (Expressive Male)</option>
+          </select>
+        </div>
+
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="personality-system-prompt" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">System Prompt</label>
+          <textarea id="personality-system-prompt" rows="5" placeholder="Define the character's background, persona, identity..." style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary); font-family: var(--font-sans); resize: vertical;"></textarea>
+        </div>
+
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="personality-rules" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Rules</label>
+          <textarea id="personality-rules" rows="4" placeholder="Define specific behavioral guidelines, speaking rules..." style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary); font-family: var(--font-sans); resize: vertical;"></textarea>
+        </div>
+
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="personality-tags" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Tags (comma separated)</label>
+          <input type="text" id="personality-tags" placeholder="e.g. mentor, productivity, coding" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary);">
+        </div>
+      </div>
+
+      <div class="tool-modal-actions" style="margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px;">
+        <button class="tool-modal-btn cancel" id="personality-modal-cancel" style="padding: 10px 20px;">Cancel</button>
+        <button class="tool-modal-btn confirm" id="personality-modal-save" style="padding: 10px 20px;">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Note Editor Modal -->
+  <div class="tool-modal-backdrop" id="note-modal-backdrop">
+    <div class="tool-modal" id="note-modal" style="width: 600px; max-width: 95%; max-height: 90vh; overflow-y: auto; text-align: left;">
+      <h2 class="tool-modal-title" id="note-modal-title" style="margin-bottom: 15px;">Edit Note</h2>
+      <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
+        <input type="hidden" id="note-form-filename">
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="note-title-input" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Title</label>
+          <input type="text" id="note-title-input" placeholder="Note Title (e.g. Ideas for Next App)" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary);">
+        </div>
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="note-content-input" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Content (Markdown supported)</label>
+          <textarea id="note-content-input" rows="12" placeholder="Write your note here..." style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary); font-family: var(--font-sans); resize: vertical;"></textarea>
+        </div>
+      </div>
+      <div class="tool-modal-actions" style="margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px;">
+        <button class="tool-modal-btn cancel" id="note-modal-cancel" style="padding: 10px 20px;">Cancel</button>
+        <button class="tool-modal-btn confirm" id="note-modal-save" style="padding: 10px 20px;">Save Note</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reminder Scheduler Modal -->
+  <div class="tool-modal-backdrop" id="reminder-modal-backdrop">
+    <div class="tool-modal" id="reminder-modal" style="width: 450px; max-width: 95%; text-align: left;">
+      <h2 class="tool-modal-title" style="margin-bottom: 15px;">Schedule Reminder</h2>
+      <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="reminder-time-input" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Date & Time</label>
+          <input type="datetime-local" id="reminder-time-input" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary); font-family: inherit;">
+        </div>
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="reminder-note-input" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Reminder Message</label>
+          <input type="text" id="reminder-note-input" placeholder="What should I remind you?" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary);">
+        </div>
+      </div>
+      <div class="tool-modal-actions" style="margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px;">
+        <button class="tool-modal-btn cancel" id="reminder-modal-cancel" style="padding: 10px 20px;">Cancel</button>
+        <button class="tool-modal-btn confirm" id="reminder-modal-save" style="padding: 10px 20px;">Schedule</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Triggered Reminder Alert Modal -->
+  <div class="tool-modal-backdrop" id="triggered-reminder-backdrop">
+    <div class="tool-modal triggered-reminder-modal" style="width: 400px; max-width: 95%; text-align: center; border: 2px solid var(--accent-cyan); box-shadow: 0 0 30px rgba(0, 245, 255, 0.25);">
+      <div class="reminder-alert-icon" style="font-size: 3rem; margin-bottom: 15px; animation: bounce 1s infinite alternate;">⏰</div>
+      <h2 style="font-family: var(--font-display); font-size: 1.6rem; color: var(--accent-cyan); margin-bottom: 10px; letter-spacing: 1px;">REMINDER!</h2>
+      <p id="triggered-reminder-text" style="color: var(--text-primary); font-size: 1.1rem; line-height: 1.6; margin-bottom: 25px; font-weight: 600; padding: 0 10px;"></p>
+      <button class="save-settings-btn" id="triggered-reminder-dismiss" style="width: 100%; height: 45px; font-weight: 700; background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-purple) 100%); color: #000; border: none;">Dismiss Reminder</button>
     </div>
   </div>
 

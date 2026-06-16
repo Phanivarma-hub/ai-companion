@@ -6,7 +6,7 @@ from security import validate_path
 
 def read_directory(path: str = ".") -> Dict[str, Any]:
     """
-    Lists files and directories inside the specified path, relative to the workspace.
+    Lists files and directories inside the specified path. Relative paths are resolved to the user's home directory.
     Returns metadata for each child item.
     """
     try:

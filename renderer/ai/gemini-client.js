@@ -269,6 +269,37 @@ const TOOL_DECLARATIONS = [
     }
   },
   {
+    name: "schedule_reminder",
+    description: "Schedule a reminder. The time must be an absolute ISO 8601 formatted datetime (e.g. YYYY-MM-DDTHH:MM:SS) resolved using the current system time provided in the instructions.",
+    parameters: {
+      type: "object",
+      properties: {
+        datetime: { type: "string", description: "The absolute target date and time in ISO 8601 format (YYYY-MM-DDTHH:MM:SS) when the reminder should trigger." },
+        note: { type: "string", description: "The reminder note message." }
+      },
+      required: ["datetime", "note"]
+    }
+  },
+  {
+    name: "get_reminders",
+    description: "List all active, scheduled reminders.",
+    parameters: {
+      type: "object",
+      properties: {}
+    }
+  },
+  {
+    name: "delete_reminder",
+    description: "Delete or cancel a scheduled reminder by its ID.",
+    parameters: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "The ID of the reminder to delete." }
+      },
+      required: ["id"]
+    }
+  },
+  {
     name: "read_emails",
     description: "Read emails from Gmail",
     parameters: {

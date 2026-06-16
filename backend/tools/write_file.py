@@ -4,7 +4,7 @@ from security import validate_path
 
 def write_file(path: str, content: str, append: bool = False) -> Dict[str, Any]:
     """
-    Writes content to a text file inside the sandboxed workspace.
+    Writes content to a text file on the system.
     Supports overwriting or appending content.
     """
     if not path:

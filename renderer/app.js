@@ -63,6 +63,9 @@ const TOOL_LABELS = {
   retrieve_memory:        '📥 Retrieving Memory...',
   save_note:              '📝 Saving Note...',
   read_notes:             '📖 Reading Notes...',
+  schedule_reminder:      '⏰ Scheduling Reminder...',
+  get_reminders:          '📋 Fetching Reminders...',
+  delete_reminder:        '🗑️ Cancelling Reminder...',
   read_emails:            '📧 Reading Emails...',
   summarize_emails:       '📬 Summarizing Inbox...',
   scrape_url:             '🌐 Scraping Website',
@@ -319,6 +322,20 @@ async function initApp() {
   overlaySettings.addEventListener('click', closeSettings);
   btnSaveSettings.addEventListener('click', saveSettings);
   
+  // Personalities Modal Trigger Listeners
+  const createPersTrigger = document.getElementById('create-personality-btn-trigger');
+  if (createPersTrigger) {
+    createPersTrigger.addEventListener('click', () => openPersonalityModal('create'));
+  }
+  const persCancelBtn = document.getElementById('personality-modal-cancel');
+  if (persCancelBtn) {
+    persCancelBtn.addEventListener('click', closePersonalityModal);
+  }
+  const persSaveBtn = document.getElementById('personality-modal-save');
+  if (persSaveBtn) {
+    persSaveBtn.addEventListener('click', savePersonality);
+  }
+  
   if (btnBannerSettings) {
     btnBannerSettings.addEventListener('click', openSettings);
   }
@@ -382,6 +399,9 @@ async function initApp() {
     window.history.replaceState({}, document.title, window.location.pathname);
   }
 
+  // Set up Notes & Reminders system and listeners
+  setupNotesAndReminders();
+
   orbController.updateState('idle');
 }
 
@@ -430,6 +450,13 @@ async function loadBackendSettings() {
     checkVoiceEnabled.checked = data.voice_enabled !== false;
     checkResearchEnabled.checked = data.research_enabled !== false;
     checkDeveloperMode.checked = !!data.developer_mode;
+
+    // Load active personality and personalities list
+    selectedPersonalityId = data.active_personality || 'meiko';
+    await loadPersonalities();
+
+    // Toggle Developer HUD
+    toggleDeveloperHud(data.developer_mode);
 
     // Populate voice from local storage
     selectVoice.value = storage.getItem(CONFIG.STORAGE_KEYS.SELECTED_VOICE) || CONFIG.DEFAULT_VOICE;
@@ -485,7 +512,8 @@ async function saveSettings() {
     google_client_secret: inputGoogleClientSecret.value.trim(),
     voice_enabled: checkVoiceEnabled.checked,
     research_enabled: checkResearchEnabled.checked,
-    developer_mode: checkDeveloperMode.checked
+    developer_mode: checkDeveloperMode.checked,
+    active_personality: selectedPersonalityId
   };
 
   try {
@@ -1002,19 +1030,64 @@ async function startSession() {
   const voiceName = storage.getItem(CONFIG.STORAGE_KEYS.SELECTED_VOICE) || CONFIG.DEFAULT_VOICE;
   const model = CONFIG.DEFAULT_MODEL;
 
-  let dynamicInstructions = SYSTEM_INSTRUCTIONS;
+  let dynamicInstructions = '';
+  let memoryCount = 0;
+
+  // 1. Fetch dynamically compiled active personality prompt from backend
+  try {
+    const promptRes = await fetch(`${BACKEND_URL}/personalities/active/prompt`);
+    if (promptRes.ok) {
+      const promptData = await promptRes.json();
+      dynamicInstructions = promptData.prompt || '';
+    }
+  } catch (err) {
+    console.error('[!] Failed to fetch active personality prompt:', err);
+  }
+
+  // Fallback if backend fetch failed
+  if (!dynamicInstructions) {
+    dynamicInstructions = SYSTEM_INSTRUCTIONS;
+    try {
+      const memoryRes = await fetch(`${BACKEND_URL}/memory/context`);
+      if (memoryRes.ok) {
+        const memoryData = await memoryRes.json();
+        if (memoryData.summary && memoryData.summary.length > 0) {
+          dynamicInstructions += "\n\nUser Context / Long-term Memories:\n" + 
+                                 memoryData.summary.map(m => `- ${m}`).join("\n");
+        }
+      }
+    } catch (e) {
+      console.warn("[!] Failed to fetch dynamic memory context:", e);
+    }
+  }
+
+  // 2. Fetch memory context metadata for Developer HUD count
   try {
     const memoryRes = await fetch(`${BACKEND_URL}/memory/context`);
     if (memoryRes.ok) {
       const memoryData = await memoryRes.json();
-      if (memoryData.summary && memoryData.summary.length > 0) {
-        dynamicInstructions += "\n\nUser Context / Long-term Memories:\n" + 
-                               memoryData.summary.map(m => `- ${m}`).join("\n");
-        console.log("[*] Injected dynamic memory context into system instructions:", memoryData.summary);
-      }
+      memoryCount = (memoryData.summary || []).length;
     }
   } catch (e) {
-    console.warn("[!] Failed to fetch dynamic memory context:", e);
+    console.warn("[!] Failed to get memory count:", e);
+  }
+
+  // 3. Update Developer HUD HUD fields
+  try {
+    const activeRes = await fetch(`${BACKEND_URL}/personalities/active`);
+    if (activeRes.ok) {
+      const activeP = await activeRes.json();
+      const hudP = document.getElementById('hud-personality');
+      const hudV = document.getElementById('hud-voice');
+      const hudS = document.getElementById('hud-prompt-size');
+      const hudM = document.getElementById('hud-memory-entries');
+      if (hudP) hudP.textContent = activeP.name || 'Unknown';
+      if (hudV) hudV.textContent = voiceName || 'Unknown';
+      if (hudS) hudS.textContent = `${dynamicInstructions.length.toLocaleString()} chars`;
+      if (hudM) hudM.textContent = memoryCount;
+    }
+  } catch (err) {
+    console.warn('[!] Failed to update Developer HUD:', err);
   }
 
   if (chatManager) {
@@ -1062,6 +1135,782 @@ function toggleMute() {
     if (inputIconMuted) inputIconMuted.classList.add('hidden');
 
     logToConsole('Microphone unmuted.', 'system');
+  }
+}
+
+// ─── Personalities Manager logic ──────────────────────────────────────────────
+let selectedPersonalityId = 'meiko';
+let currentPersonalities = [];
+
+async function loadPersonalities() {
+  try {
+    const res = await fetch(`${BACKEND_URL}/personalities`);
+    if (!res.ok) throw new Error(`HTTP status ${res.status}`);
+    currentPersonalities = await res.json();
+
+    const activeRes = await fetch(`${BACKEND_URL}/personalities/active`);
+    if (activeRes.ok) {
+      const activeData = await activeRes.json();
+      selectedPersonalityId = activeData.id || 'meiko';
+    }
+
+    renderPersonalitiesList(currentPersonalities, selectedPersonalityId);
+  } catch (err) {
+    console.error('[!] Failed to load personalities:', err);
+  }
+}
+
+function renderPersonalitiesList(personalities, activeId) {
+  const container = document.getElementById('personalities-list');
+  if (!container) return;
+  container.innerHTML = '';
+
+  personalities.forEach(p => {
+    const item = document.createElement('div');
+    item.className = `personality-item ${p.id === activeId ? 'active' : ''}`;
+    
+    // Header (Name + Checkmark/Actions)
+    const header = document.createElement('div');
+    header.className = 'personality-item-header';
+    
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'personality-item-name';
+    nameSpan.textContent = p.name;
+    header.appendChild(nameSpan);
+    
+    if (p.id === activeId) {
+      const check = document.createElement('span');
+      check.className = 'personality-item-active-check';
+      check.textContent = '✓';
+      header.appendChild(check);
+    } else if (!p.builtin) {
+      const actions = document.createElement('div');
+      actions.className = 'personality-item-actions';
+      
+      const editBtn = document.createElement('button');
+      editBtn.className = 'personality-action-btn edit';
+      editBtn.textContent = '✎';
+      editBtn.title = 'Edit Personality';
+      editBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openPersonalityModal('edit', p);
+      });
+      actions.appendChild(editBtn);
+      
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'personality-action-btn delete';
+      deleteBtn.textContent = '🗑';
+      deleteBtn.title = 'Delete Personality';
+      deleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deletePersonality(p.id);
+      });
+      actions.appendChild(deleteBtn);
+      
+      header.appendChild(actions);
+    }
+    
+    item.appendChild(header);
+    
+    // Description
+    const desc = document.createElement('div');
+    desc.className = 'personality-item-desc';
+    desc.textContent = p.description || '';
+    item.appendChild(desc);
+    
+    // Meta (Voice & Tags)
+    const meta = document.createElement('div');
+    meta.className = 'personality-item-meta';
+    
+    const voiceLabel = document.createElement('span');
+    voiceLabel.textContent = `Voice: ${p.voice}`;
+    meta.appendChild(voiceLabel);
+    
+    const tagsDiv = document.createElement('div');
+    tagsDiv.className = 'personality-item-tags';
+    if (p.tags && p.tags.length > 0) {
+      p.tags.forEach(tag => {
+        const tSpan = document.createElement('span');
+        tSpan.className = 'personality-item-tag';
+        tSpan.textContent = tag;
+        tagsDiv.appendChild(tSpan);
+      });
+    }
+    meta.appendChild(tagsDiv);
+    
+    item.appendChild(meta);
+    
+    // Selection Handler
+    item.addEventListener('click', () => {
+      if (p.id !== selectedPersonalityId) {
+        selectedPersonalityId = p.id;
+        
+        // Auto-update default voice selector
+        if (p.voice) {
+          selectVoice.value = p.voice;
+        }
+        
+        renderPersonalitiesList(currentPersonalities, selectedPersonalityId);
+      }
+    });
+    
+    container.appendChild(item);
+  });
+}
+
+function openPersonalityModal(mode = 'create', p = null) {
+  const modal = document.getElementById('personality-modal-backdrop');
+  const title = document.getElementById('personality-modal-title');
+  const inputMode = document.getElementById('personality-form-mode');
+  const inputId = document.getElementById('personality-form-id');
+  const name = document.getElementById('personality-name');
+  const description = document.getElementById('personality-description');
+  const voice = document.getElementById('personality-voice');
+  const systemPrompt = document.getElementById('personality-system-prompt');
+  const rules = document.getElementById('personality-rules');
+  const tags = document.getElementById('personality-tags');
+
+  inputMode.value = mode;
+  
+  if (mode === 'edit' && p) {
+    title.textContent = 'Edit Personality';
+    inputId.value = p.id;
+    name.value = p.name;
+    name.disabled = true;
+    description.value = p.description || '';
+    voice.value = p.voice || 'Aoede';
+    systemPrompt.value = p.system_prompt || '';
+    rules.value = p.rules || '';
+    tags.value = (p.tags || []).join(', ');
+  } else {
+    title.textContent = 'Create Personality';
+    inputId.value = '';
+    name.value = '';
+    name.disabled = false;
+    description.value = '';
+    voice.value = 'Aoede';
+    systemPrompt.value = '';
+    rules.value = '';
+    tags.value = '';
+  }
+
+  modal.classList.add('open');
+}
+
+function closePersonalityModal() {
+  const modal = document.getElementById('personality-modal-backdrop');
+  modal.classList.remove('open');
+}
+
+async function savePersonality() {
+  const mode = document.getElementById('personality-form-mode').value;
+  const id = document.getElementById('personality-form-id').value;
+  const name = document.getElementById('personality-name').value.trim();
+  const description = document.getElementById('personality-description').value.trim();
+  const voice = document.getElementById('personality-voice').value;
+  const systemPrompt = document.getElementById('personality-system-prompt').value;
+  const rules = document.getElementById('personality-rules').value;
+  const tagsStr = document.getElementById('personality-tags').value;
+  
+  if (!name || !systemPrompt || !rules) {
+    alert('Name, System Prompt, and Rules are required.');
+    return;
+  }
+
+  const tags = tagsStr.split(',').map(t => t.trim()).filter(t => t.length > 0);
+  const finalId = mode === 'create' ? name.toLowerCase().replace(/[^a-z0-9_-]/g, '_') : id;
+  
+  if (!finalId) {
+    alert('Invalid name or ID.');
+    return;
+  }
+
+  const payload = {
+    id: finalId,
+    name,
+    description,
+    voice,
+    system_prompt: systemPrompt,
+    rules,
+    tags
+  };
+
+  const url = mode === 'create' ? `${BACKEND_URL}/personalities/create` : `${BACKEND_URL}/personalities/update`;
+
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const errData = await res.json();
+      throw new Error(errData.detail || `HTTP status ${res.status}`);
+    }
+
+    logToConsole(`Saved personality: ${name}`, 'system');
+    closePersonalityModal();
+    await loadPersonalities();
+  } catch (err) {
+    console.error('[!] Failed to save personality:', err);
+    alert(`Error saving personality: ${err.message}`);
+  }
+}
+
+async function deletePersonality(pid) {
+  if (!confirm(`Are you sure you want to delete this custom personality?`)) return;
+  try {
+    const res = await fetch(`${BACKEND_URL}/personalities/delete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: pid })
+    });
+    if (!res.ok) throw new Error(`HTTP status ${res.status}`);
+    
+    logToConsole(`Deleted personality: ${pid}`, 'system');
+    await loadPersonalities();
+  } catch (err) {
+    console.error('[!] Failed to delete personality:', err);
+    logToConsole('Error: Failed to delete personality.', 'system');
+  }
+}
+
+function toggleDeveloperHud(enabled) {
+  const hud = document.getElementById('developer-hud');
+  if (hud) {
+    if (enabled) {
+      hud.classList.remove('hidden');
+    } else {
+      hud.classList.add('hidden');
+    }
+  }
+}
+
+// ─── Notes & Reminders Frontend Integration ────────────────────────────────────
+let triggeredReminderIds = new Set();
+
+function setupNotesAndReminders() {
+  const tabBtnChat = document.getElementById('tab-btn-chat');
+  const tabBtnNotes = document.getElementById('tab-btn-notes');
+  const tabContentChat = document.getElementById('tab-content-chat');
+  const tabContentNotes = document.getElementById('tab-content-notes');
+  const clearChatBtn = document.getElementById('clear-logs-btn');
+
+  // Tabs switching
+  if (tabBtnChat && tabBtnNotes && tabContentChat && tabContentNotes) {
+    tabBtnChat.addEventListener('click', () => {
+      tabBtnChat.classList.add('active');
+      tabBtnNotes.classList.remove('active');
+      tabBtnChat.style.color = 'var(--accent-cyan)';
+      tabBtnChat.style.borderBottomColor = 'var(--accent-cyan)';
+      tabBtnNotes.style.color = 'var(--text-secondary)';
+      tabBtnNotes.style.borderBottomColor = 'transparent';
+      
+      tabContentChat.classList.add('active');
+      tabContentChat.classList.remove('hidden');
+      tabContentNotes.classList.add('hidden');
+      tabContentNotes.classList.remove('active');
+      if (clearChatBtn) clearChatBtn.style.display = 'block';
+    });
+
+    tabBtnNotes.addEventListener('click', () => {
+      tabBtnNotes.classList.add('active');
+      tabBtnChat.classList.remove('active');
+      tabBtnNotes.style.color = 'var(--accent-cyan)';
+      tabBtnNotes.style.borderBottomColor = 'var(--accent-cyan)';
+      tabBtnChat.style.color = 'var(--text-secondary)';
+      tabBtnChat.style.borderBottomColor = 'transparent';
+      
+      tabContentNotes.classList.add('active');
+      tabContentNotes.classList.remove('hidden');
+      tabContentChat.classList.add('hidden');
+      tabContentChat.classList.remove('active');
+      if (clearChatBtn) clearChatBtn.style.display = 'none';
+      
+      loadNotes();
+      loadReminders();
+    });
+  }
+
+  // Modals elements
+  const noteModalBackdrop = document.getElementById('note-modal-backdrop');
+  const noteModalTitle = document.getElementById('note-modal-title');
+  const noteFormFilename = document.getElementById('note-form-filename');
+  const noteTitleInput = document.getElementById('note-title-input');
+  const noteContentInput = document.getElementById('note-content-input');
+  const noteModalCancel = document.getElementById('note-modal-cancel');
+  const noteModalSave = document.getElementById('note-modal-save');
+  const addNoteBtnTrigger = document.getElementById('add-note-btn-trigger');
+  const notesSearchBox = document.getElementById('notes-search-box');
+
+  const reminderModalBackdrop = document.getElementById('reminder-modal-backdrop');
+  const reminderTimeInput = document.getElementById('reminder-time-input');
+  const reminderNoteInput = document.getElementById('reminder-note-input');
+  const reminderModalCancel = document.getElementById('reminder-modal-cancel');
+  const reminderModalSave = document.getElementById('reminder-modal-save');
+  const addReminderBtnTrigger = document.getElementById('add-reminder-btn-trigger');
+
+  const triggeredReminderBackdrop = document.getElementById('triggered-reminder-backdrop');
+  const triggeredReminderText = document.getElementById('triggered-reminder-text');
+  const triggeredReminderDismiss = document.getElementById('triggered-reminder-dismiss');
+
+  let allNotes = [];
+
+  // Notes actions
+  if (addNoteBtnTrigger) {
+    addNoteBtnTrigger.addEventListener('click', () => {
+      if (noteModalTitle) noteModalTitle.innerText = "Create Note";
+      if (noteFormFilename) noteFormFilename.value = "";
+      if (noteTitleInput) noteTitleInput.value = "";
+      if (noteContentInput) noteContentInput.value = "";
+      if (noteModalBackdrop) noteModalBackdrop.classList.add('open');
+    });
+  }
+
+  if (noteModalCancel) {
+    noteModalCancel.addEventListener('click', () => {
+      if (noteModalBackdrop) noteModalBackdrop.classList.remove('open');
+    });
+  }
+
+  if (noteModalSave) {
+    noteModalSave.addEventListener('click', async () => {
+      const filename = noteFormFilename.value;
+      const title = noteTitleInput.value.trim();
+      const content = noteContentInput.value.trim();
+
+      if (!title || !content) {
+        alert("Title and content are required.");
+        return;
+      }
+
+      try {
+        let res;
+        if (filename) {
+          res = await fetch(`${BACKEND_URL}/notes/update`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filename, title, content })
+          });
+        } else {
+          res = await fetch(`${BACKEND_URL}/notes`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, content })
+          });
+        }
+
+        if (res.ok) {
+          if (noteModalBackdrop) noteModalBackdrop.classList.remove('open');
+          loadNotes();
+        } else {
+          const err = await res.json();
+          alert("Error saving note: " + (err.detail || "Unknown error"));
+        }
+      } catch (err) {
+        console.error("Save note error:", err);
+      }
+    });
+  }
+
+  if (notesSearchBox) {
+    notesSearchBox.addEventListener('input', () => {
+      const q = notesSearchBox.value.toLowerCase();
+      renderNotesList(allNotes.filter(n => n.title.toLowerCase().includes(q) || n.preview.toLowerCase().includes(q)));
+    });
+  }
+
+  async function loadNotes() {
+    try {
+      const res = await fetch(`${BACKEND_URL}/notes`);
+      if (res.ok) {
+        const data = await res.json();
+        allNotes = data.notes || [];
+        const q = notesSearchBox ? notesSearchBox.value.toLowerCase() : "";
+        if (q) {
+          renderNotesList(allNotes.filter(n => n.title.toLowerCase().includes(q) || n.preview.toLowerCase().includes(q)));
+        } else {
+          renderNotesList(allNotes);
+        }
+      }
+    } catch (e) {
+      console.error("Failed to load notes:", e);
+    }
+  }
+
+  function renderNotesList(notes) {
+    const container = document.getElementById('notes-list-container');
+    if (!container) return;
+    container.innerHTML = "";
+
+    if (notes.length === 0) {
+      container.innerHTML = `<div style="text-align: center; color: var(--text-dim); margin-top: 30px; font-size: 0.85rem;">No notes found.</div>`;
+      return;
+    }
+
+    notes.forEach(note => {
+      const card = document.createElement('div');
+      card.className = 'note-card';
+      
+      const titleRow = document.createElement('div');
+      titleRow.className = 'note-card-title-row';
+      
+      const title = document.createElement('div');
+      title.className = 'note-card-title';
+      title.innerText = note.title;
+      
+      const date = document.createElement('div');
+      date.className = 'note-card-date';
+      date.innerText = note.date;
+      
+      titleRow.appendChild(title);
+      titleRow.appendChild(date);
+      
+      const preview = document.createElement('div');
+      preview.className = 'note-card-preview';
+      preview.innerText = note.preview || "";
+      
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+      
+      const editBtn = document.createElement('button');
+      editBtn.className = 'card-action-btn';
+      editBtn.innerHTML = '✏️';
+      editBtn.title = "Edit Note";
+      editBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await openNoteForEdit(note.filename);
+      });
+      
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'card-action-btn delete';
+      deleteBtn.innerHTML = '🗑️';
+      deleteBtn.title = "Delete Note";
+      deleteBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (confirm(`Are you sure you want to delete the note "${note.title}"?`)) {
+          await deleteNote(note.filename);
+        }
+      });
+      
+      actions.appendChild(editBtn);
+      actions.appendChild(deleteBtn);
+      
+      card.appendChild(titleRow);
+      card.appendChild(preview);
+      card.appendChild(actions);
+      
+      container.appendChild(card);
+    });
+  }
+
+  async function openNoteForEdit(filename) {
+    try {
+      const res = await fetch(`${BACKEND_URL}/notes/content?filename=${encodeURIComponent(filename)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const fullContent = data.data.content;
+        
+        let titleVal = "";
+        let contentVal = fullContent;
+        
+        const lines = fullContent.split('\n');
+        if (lines[0] && lines[0].startsWith('# ')) {
+          titleVal = lines[0].substring(2).trim();
+          contentVal = lines.slice(1).join('\n').trim();
+        }
+        
+        const createdIndex = contentVal.lastIndexOf("Created:\n");
+        if (createdIndex !== -1) {
+          contentVal = contentVal.substring(0, createdIndex).trim();
+        } else {
+          const createdIndexAlt = contentVal.lastIndexOf("Created:");
+          if (createdIndexAlt !== -1) {
+            contentVal = contentVal.substring(0, createdIndexAlt).trim();
+          }
+        }
+
+        if (noteModalTitle) noteModalTitle.innerText = "Edit Note";
+        if (noteFormFilename) noteFormFilename.value = filename;
+        if (noteTitleInput) noteTitleInput.value = titleVal;
+        if (noteContentInput) noteContentInput.value = contentVal;
+        if (noteModalBackdrop) noteModalBackdrop.classList.add('open');
+      }
+    } catch (e) {
+      console.error("Failed to load note content for edit:", e);
+    }
+  }
+
+  async function deleteNote(filename) {
+    try {
+      const res = await fetch(`${BACKEND_URL}/notes/delete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename })
+      });
+      if (res.ok) {
+        loadNotes();
+      } else {
+        const err = await res.json();
+        alert("Failed to delete note: " + (err.detail || "Unknown error"));
+      }
+    } catch (e) {
+      console.error("Delete note error:", e);
+    }
+  }
+
+  // Reminders actions
+  if (addReminderBtnTrigger) {
+    addReminderBtnTrigger.addEventListener('click', () => {
+      if (reminderTimeInput) {
+        const now = new Date();
+        const tzOffset = now.getTimezoneOffset() * 60000;
+        const localISOTime = (new Date(now - tzOffset)).toISOString().slice(0, 16);
+        reminderTimeInput.min = localISOTime;
+        reminderTimeInput.value = localISOTime;
+      }
+      if (reminderNoteInput) reminderNoteInput.value = "";
+      if (reminderModalBackdrop) reminderModalBackdrop.classList.add('open');
+    });
+  }
+
+  if (reminderModalCancel) {
+    reminderModalCancel.addEventListener('click', () => {
+      if (reminderModalBackdrop) reminderModalBackdrop.classList.remove('open');
+    });
+  }
+
+  if (reminderModalSave) {
+    reminderModalSave.addEventListener('click', async () => {
+      const dt = reminderTimeInput.value;
+      const note = reminderNoteInput.value.trim();
+
+      if (!dt || !note) {
+        alert("Datetime and reminder message are required.");
+        return;
+      }
+
+      try {
+        const res = await fetch(`${BACKEND_URL}/reminders`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ datetime: dt, note })
+        });
+
+        if (res.ok) {
+          if (reminderModalBackdrop) reminderModalBackdrop.classList.remove('open');
+          loadReminders();
+        } else {
+          const err = await res.json();
+          alert("Error scheduling reminder: " + (err.detail || "Unknown error"));
+        }
+      } catch (err) {
+        console.error("Schedule reminder error:", err);
+      }
+    });
+  }
+
+  async function loadReminders() {
+    try {
+      const res = await fetch(`${BACKEND_URL}/reminders`);
+      if (res.ok) {
+        const data = await res.json();
+        const reminders = data.reminders || [];
+        renderRemindersList(reminders);
+        checkDueReminders(reminders);
+      }
+    } catch (e) {
+      console.error("Failed to load reminders:", e);
+    }
+  }
+
+  function renderRemindersList(reminders) {
+    const container = document.getElementById('reminders-list-container');
+    if (!container) return;
+    container.innerHTML = "";
+
+    if (reminders.length === 0) {
+      container.innerHTML = `<div style="text-align: center; color: var(--text-dim); margin-top: 30px; font-size: 0.85rem;">No active reminders.</div>`;
+      return;
+    }
+
+    reminders.forEach(rem => {
+      const card = document.createElement('div');
+      card.className = 'reminder-card';
+      
+      const titleRow = document.createElement('div');
+      titleRow.className = 'reminder-card-title-row';
+      
+      const time = document.createElement('div');
+      time.className = 'reminder-card-time';
+      try {
+        const d = new Date(rem.datetime);
+        time.innerText = d.toLocaleString();
+      } catch (e) {
+        time.innerText = rem.datetime;
+      }
+      
+      titleRow.appendChild(time);
+      
+      const noteEl = document.createElement('div');
+      noteEl.className = 'reminder-card-note';
+      noteEl.innerText = rem.note;
+      
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+      
+      const completeBtn = document.createElement('button');
+      completeBtn.className = 'card-action-btn';
+      completeBtn.innerHTML = '✓';
+      completeBtn.title = "Complete Reminder";
+      completeBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await completeReminderOnBackend(rem.id);
+      });
+      
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'card-action-btn delete';
+      deleteBtn.innerHTML = '🗑️';
+      deleteBtn.title = "Delete Reminder";
+      deleteBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (confirm(`Are you sure you want to delete this reminder?`)) {
+          await deleteReminderOnBackend(rem.id);
+        }
+      });
+      
+      actions.appendChild(completeBtn);
+      actions.appendChild(deleteBtn);
+      
+      card.appendChild(titleRow);
+      card.appendChild(noteEl);
+      card.appendChild(actions);
+      
+      container.appendChild(card);
+    });
+  }
+
+  async function completeReminderOnBackend(id) {
+    try {
+      const res = await fetch(`${BACKEND_URL}/reminders/complete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+      if (res.ok) {
+        loadReminders();
+      }
+    } catch (e) {
+      console.error("Complete reminder error:", e);
+    }
+  }
+
+  async function deleteReminderOnBackend(id) {
+    try {
+      const res = await fetch(`${BACKEND_URL}/reminders/delete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+      if (res.ok) {
+        loadReminders();
+      }
+    } catch (e) {
+      console.error("Delete reminder error:", e);
+    }
+  }
+
+  function checkDueReminders(reminders) {
+    const now = new Date();
+    reminders.forEach(rem => {
+      const remTime = new Date(rem.datetime);
+      if (remTime <= now && !triggeredReminderIds.has(rem.id)) {
+        triggerReminder(rem);
+      }
+    });
+  }
+
+  function triggerReminder(rem) {
+    triggeredReminderIds.add(rem.id);
+    
+    if (triggeredReminderText) {
+      triggeredReminderText.innerText = rem.note;
+    }
+    if (triggeredReminderBackdrop) {
+      triggeredReminderBackdrop.classList.add('open');
+    }
+    
+    completeReminderOnBackend(rem.id);
+    playReminderSound();
+    vocalizeReminder(rem.note);
+    
+    if (chatPanel) {
+      const msg = {
+        id: `reminder-${rem.id}`,
+        sender: 'assistant',
+        text: `⏰ [REMINDER] You asked me to remind you: "${rem.note}"`,
+        timestamp: new Date().toLocaleTimeString()
+      };
+      chatPanel.renderMessage(msg, true);
+    }
+  }
+
+  if (triggeredReminderDismiss) {
+    triggeredReminderDismiss.addEventListener('click', () => {
+      if (triggeredReminderBackdrop) {
+        triggeredReminderBackdrop.classList.remove('open');
+      }
+    });
+  }
+
+  setInterval(() => {
+    loadReminders();
+  }, 5000);
+
+  window.MeikoNotes = {
+    loadNotes,
+    loadReminders
+  };
+
+  loadNotes();
+  loadReminders();
+}
+
+function playReminderSound() {
+  try {
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+    
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
+    gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+    
+    oscillator.start();
+    oscillator.stop(audioCtx.currentTime + 0.3);
+  } catch (e) {
+    console.warn("Failed to play audio chime:", e);
+  }
+}
+
+function vocalizeReminder(note) {
+  try {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(`Excuse me, but you asked me to remind you to: ${note}`);
+      const voices = window.speechSynthesis.getVoices();
+      const englishVoice = voices.find(voice => voice.lang.startsWith('en'));
+      if (englishVoice) {
+        utterance.voice = englishVoice;
+      }
+      window.speechSynthesis.speak(utterance);
+    }
+  } catch (e) {
+    console.warn("Failed to synthesize reminder vocalization:", e);
   }
 }
 

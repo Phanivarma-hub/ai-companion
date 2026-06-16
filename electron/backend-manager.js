@@ -122,7 +122,7 @@ class BackendManager {
       env: { 
         ...process.env, 
         PYTHONUNBUFFERED: '1',
-        DHANA_PROD: isPackaged ? '1' : '0'
+        MEIKO_PROD: isPackaged ? '1' : '0'
       }
     });
 
