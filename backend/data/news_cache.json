@@ -1,0 +1,38 @@
+{
+  "ai technology": {
+    "timestamp": 1781529658.2334855,
+    "result": {
+      "summary": "Here is the news digest for AI technology.",
+      "report_markdown": "# Daily News Digest: AI technology\n\nUnable to generate via Gemini: HTTP Error 404: Not Found",
+      "report_path": "C:\\Users\\phani\\Desktop\\dhana-ai\\backend\\data\\reports\\2026-06-15-news-digest-ai-technology.md",
+      "sources": [
+        "https://www.wired.com/tag/artificial-intelligence/",
+        "https://news.mit.edu/topic/artificial-intelligence2",
+        "https://techcrunch.com/category/artificial-intelligence/",
+        "https://www.wsj.com/tech/ai",
+        "https://www.artificialintelligence-news.com/",
+        "https://tech.yahoo.com/ai/",
+        "https://www.bbc.com/news/topics/ce1qrvleleqt",
+        "https://blog.google/innovation-and-ai/products/"
+      ]
+    }
+  },
+  "cjp party in india": {
+    "timestamp": 1781532492.3248649,
+    "result": {
+      "summary": "Here is the news digest for CJP party in India.",
+      "report_markdown": "# Daily News Digest: CJP party in India\n\nUnable to generate via Gemini: Gemini API returned HTTP Error 404: Not Found. Body: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"models/gemini-1.5-flash is not found for API version v1beta, or is not supported for generateContent. Call ModelService.ListModels to see the list of available models and their supported methods.\",\n    \"status\": \"NOT_FOUND\"\n  }\n}",
+      "report_path": "C:\\Users\\phani\\Desktop\\dhana-ai\\backend\\data\\reports\\2026-06-15-news-digest-cjp-party-in-india.md",
+      "sources": [
+        "https://www.facebook.com/TimesofIndia/videos/cockroach-janata-party-cjp-indias-newest-viral-political-sensation-is-here-and-i/1882768719077626/",
+        "https://www.cnbc.com/2026/06/04/indias-cockroach-cjp-party-what-investors-need-to-know.html",
+        "https://www.instagram.com/reel/DZUuEjfht1-/",
+        "https://www.dw.com/en/india-swats-cockroach-movement-over-national-security/live-77257194",
+        "https://www.youtube.com/watch?v=yKqmK2FKRt0",
+        "https://www.bbc.com/news/articles/cz72y11jjq1o",
+        "https://www.aljazeera.com/news/2026/6/6/supporters-of-the-cockroach-peoples-party-hold-protest-in-new-delhi",
+        "https://www.cbsnews.com/news/cockroach-janta-party-india-online-protest/"
+      ]
+    }
+  }
+}

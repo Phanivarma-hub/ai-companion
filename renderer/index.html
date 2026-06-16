@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meiko - Realtime AI Voice Companion</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Modern Font from Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+  <!-- Marked Markdown Parser CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <!-- Redirect console logs and errors to the main process if running in Electron -->
+  <script>
+    if (window.electronAPI && window.electronAPI.logRenderer) {
+      const originalLog = console.log;
+      const originalError = console.error;
+      const originalWarn = console.warn;
+
+      console.log = function(...args) {
+        originalLog.apply(console, args);
+        window.electronAPI.logRenderer('info', args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '));
+      };
+
+      console.error = function(...args) {
+        originalError.apply(console, args);
+        window.electronAPI.logRenderer('error', args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '));
+      };
+
+      console.warn = function(...args) {
+        originalWarn.apply(console, args);
+        window.electronAPI.logRenderer('warn', args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '));
+      };
+
+      window.addEventListener('error', function(event) {
+        window.electronAPI.logRenderer('fatal', `${event.message} at ${event.filename}:${event.lineno}:${event.colno}`);
+      });
+
+      window.addEventListener('unhandledrejection', function(event) {
+        window.electronAPI.logRenderer('fatal', `Unhandled promise rejection: ${event.reason}`);
+      });
+    }
+  </script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo">
+        <span class="logo-symbol">✦</span>
+        <span class="logo-text">MEIKO</span>
+      </div>
+      <div class="header-status-group" style="display: flex; gap: 10px; align-items: center;">
+        <div class="status-badge" id="mic-status-badge" style="display: none; background: rgba(0, 245, 255, 0.1); color: var(--accent-cyan); border-color: rgba(0, 245, 255, 0.2);">
+          <span class="status-dot" id="mic-activity-dot" style="background: var(--accent-cyan); transition: all 0.05s ease;"></span>
+          <span class="status-label">Mic Streaming</span>
+        </div>
+        <div class="status-badge disconnected" id="connection-status">
+          <span class="status-dot"></span>
+          <span class="status-label">Disconnected</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Setup Warning Banner (hidden by default) -->
+    <div class="setup-warning-banner hidden" id="setup-warning-banner">
+      <span>⚠ Setup Required: Missing API configuration keys. Affected features are disabled.</span>
+      <button class="banner-settings-btn" id="banner-settings-btn">Configure Keys</button>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="app-main">
+      <!-- Orb Section -->
+      <div class="orb-workspace">
+        <div class="orb-container" id="orb-trigger">
+          <div class="orb-outer-glow" id="orb-glow"></div>
+          <div class="orb-core" id="orb-core">
+            <div class="orb-inner-wave"></div>
+          </div>
+        </div>
+        <div class="companion-status" id="companion-status-text">Click "Start Session" to begin</div>
+      </div>
+
+      <!-- Live Transcripts and Unified Conversation Panel -->
+      <div class="console-panel chat-interface-panel">
+        <div class="panel-header">
+          <span>CONVERSATION PANEL</span>
+          <button class="clear-btn" id="clear-logs-btn">Clear Chat</button>
+        </div>
+        
+        <!-- Conversation Message Area -->
+        <div class="chat-messages" id="chat-messages">
+          <!-- Chat messages render dynamically here -->
+        </div>
+
+        <!-- Debug logs container (hidden by default, toggled via settings) -->
+        <div class="developer-logs-panel hidden" id="developer-logs-panel">
+          <div class="dev-logs-header">DEVELOPER LOGS</div>
+          <div class="log-output" id="log-output">
+            <div class="log-entry system-entry">System ready. Enable Debug Mode in Settings to view console logs.</div>
+          </div>
+        </div>
+
+        <!-- Multiline Input Box Area -->
+        <div class="chat-input-area">
+          <textarea id="chat-textarea" placeholder="Type a message..." rows="1" autocomplete="off"></textarea>
+          <div class="input-actions">
+            <button class="chat-btn send-chat-btn" id="chat-send-btn" title="Send Message">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+            <button class="chat-btn mic-chat-btn" id="chat-mic-btn" title="Mute Microphone">
+              <svg id="chat-mic-icon-unmuted" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+              <svg id="chat-mic-icon-muted" class="hidden" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v1.7a7 7 0 0 0 12 5.06"/><path d="M9.19 3.54A3 3 0 0 1 15 5v3.45"/><path d="M10.38 10.38A3 3 0 0 0 12 12v0a3 3 0 0 0 1.62-.48"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Controls Bar -->
+    <footer class="app-footer">
+      <button class="control-btn settings-toggle-btn" id="settings-btn" title="Open Settings">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      
+      <button class="action-btn start-session-btn" id="session-btn">
+        <span class="btn-icon">🎙️</span>
+        <span class="btn-text" id="session-btn-text">Start Session</span>
+      </button>
+
+      <button class="control-btn mute-btn" id="mute-btn" disabled title="Mute Microphone">
+        <svg id="mic-icon-unmuted" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+        <svg id="mic-icon-muted" class="hidden" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v1.7a7 7 0 0 0 12 5.06"/><path d="M9.19 3.54A3 3 0 0 1 15 5v3.45"/><path d="M10.38 10.38A3 3 0 0 0 12 12v0a3 3 0 0 0 1.62-.48"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+      </button>
+    </footer>
+
+    <!-- Settings Sidebar Overlay -->
+    <div class="settings-sidebar" id="settings-sidebar">
+      <div class="sidebar-header">
+        <h3>Configuration</h3>
+        <button class="close-sidebar-btn" id="close-settings-btn">&times;</button>
+      </div>
+      <div class="sidebar-content">
+        <!-- API Keys section -->
+        <div class="settings-divider">API Configuration</div>
+
+        <div class="settings-group">
+          <label for="settings-api-key">Gemini API Key</label>
+          <div class="input-with-button-row">
+            <input type="password" id="settings-api-key" placeholder="Enter Gemini API Key..." autocomplete="off">
+            <button type="button" class="icon-toggle-btn" id="toggle-gemini-visibility" title="Toggle Visibility">👁</button>
+            <button type="button" class="test-key-btn" id="test-gemini-btn">Test</button>
+          </div>
+          <div class="key-status-indicator" id="gemini-status-indicator"></div>
+        </div>
+
+        <div class="settings-group">
+          <label for="settings-serper-key">Serper API Key</label>
+          <div class="input-with-button-row">
+            <input type="password" id="settings-serper-key" placeholder="Enter Serper API Key..." autocomplete="off">
+            <button type="button" class="icon-toggle-btn" id="toggle-serper-visibility" title="Toggle Visibility">👁</button>
+            <button type="button" class="test-key-btn" id="test-serper-btn">Test</button>
+          </div>
+          <div class="key-status-indicator" id="serper-status-indicator"></div>
+        </div>
+
+        <!-- Google OAuth Credentials -->
+        <div class="settings-divider">Google OAuth Secrets</div>
+
+        <div class="settings-group">
+          <label for="settings-google-client-id">Google Client ID</label>
+          <input type="text" id="settings-google-client-id" placeholder="Enter Client ID..." autocomplete="off" style="width: 100%; box-sizing: border-box; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary);">
+        </div>
+
+        <div class="settings-group">
+          <label for="settings-google-client-secret">Google Client Secret</label>
+          <div class="input-with-button-row">
+            <input type="password" id="settings-google-client-secret" placeholder="Enter Client Secret..." autocomplete="off">
+            <button type="button" class="icon-toggle-btn" id="toggle-google-secret-visibility" title="Toggle Visibility">👁</button>
+          </div>
+        </div>
+
+        <!-- Voice & Model Settings -->
+        <div class="settings-divider">Voice & Model</div>
+
+        <div class="settings-group">
+          <label for="settings-voice">Voice</label>
+          <select id="settings-voice">
+            <option value="Aoede">Aoede (Expressive Female)</option>
+            <option value="Puck">Puck (Expressive Male)</option>
+          </select>
+        </div>
+
+
+
+        <!-- Chat Settings Switches -->
+        <div class="settings-divider">App Toggles</div>
+
+        <div class="settings-group toggle-group">
+          <label class="toggle-container">
+            <input type="checkbox" id="settings-voice-enabled" checked>
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">Enable Voice Companion</span>
+          </label>
+        </div>
+
+        <div class="settings-group toggle-group">
+          <label class="toggle-container">
+            <input type="checkbox" id="settings-research-enabled" checked>
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">Enable Web Research</span>
+          </label>
+        </div>
+
+        <div class="settings-group toggle-group">
+          <label class="toggle-container">
+            <input type="checkbox" id="settings-developer-mode">
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">Developer Mode</span>
+          </label>
+        </div>
+
+        <div class="settings-group toggle-group">
+          <label class="toggle-container">
+            <input type="checkbox" id="settings-show-captions" checked>
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">Show Captions</span>
+          </label>
+        </div>
+
+        <div class="settings-group toggle-group">
+          <label class="toggle-container">
+            <input type="checkbox" id="settings-speak-responses" checked>
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">Speak Responses</span>
+          </label>
+        </div>
+
+        <div class="settings-group toggle-group">
+          <label class="toggle-container">
+            <input type="checkbox" id="settings-auto-scroll" checked>
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">Auto Scroll Chat</span>
+          </label>
+        </div>
+
+        <div class="settings-group toggle-group">
+          <label class="toggle-container">
+            <input type="checkbox" id="settings-show-timestamps" checked>
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">Show Timestamps</span>
+          </label>
+        </div>
+
+        <div class="settings-group toggle-group">
+          <label class="toggle-container">
+            <input type="checkbox" id="settings-debug-mode">
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">Debug Mode (Console Logs)</span>
+          </label>
+        </div>
+
+        <div class="settings-divider" id="settings-system-divider" style="display: none;">System Settings</div>
+        <div class="settings-group toggle-group" id="settings-autostart-group" style="display: none;">
+          <label class="toggle-container">
+            <input type="checkbox" id="settings-launch-on-startup">
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">Start on Windows Boot</span>
+          </label>
+        </div>
+
+        <!-- Google OAuth Auth Status -->
+        <div class="settings-divider">Google Account</div>
+        <div class="settings-group" style="gap: 12px; margin-bottom: 15px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem;">
+            <span style="color: var(--text-secondary);">Status:</span>
+            <span id="google-status-label" style="font-weight: 600; color: #ef4444; transition: color 0.3s ease;">Not Connected</span>
+          </div>
+          <div id="google-email-container" style="display: none; justify-content: space-between; align-items: center; font-size: 0.9rem;">
+            <span style="color: var(--text-secondary);">Email:</span>
+            <span id="google-email-label" style="font-weight: 600; color: var(--accent-cyan);">example@gmail.com</span>
+          </div>
+          <div style="display: flex; gap: 10px; margin-top: 5px;">
+            <button id="google-connect-btn" type="button" class="save-settings-btn" style="flex: 1; margin: 0; background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-purple) 100%); color: #000; border: none; font-weight: 600; height: 38px; display: flex; align-items: center; justify-content: center;">Connect Gmail</button>
+            <button id="google-disconnect-btn" type="button" class="save-settings-btn" style="flex: 1; margin: 0; display: none; background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.2); color: #ef4444; font-weight: 600; height: 38px; align-items: center; justify-content: center;">Disconnect</button>
+          </div>
+        </div>
+
+        <!-- Developer Mode Source Info -->
+        <div id="developer-config-source" style="display: none; font-size: 0.75rem; color: var(--text-dim); text-align: center; margin-bottom: 15px; border-top: 1px dashed var(--border-light); padding-top: 10px;">
+          Configuration Source: <span id="config-source-label" style="font-family: monospace; color: var(--accent-cyan);">settings.json</span>
+        </div>
+
+        <button class="save-settings-btn" id="save-settings-btn" style="width: 100%;">Save Configurations</button>
+      </div>
+    </div>
+    
+    <div class="overlay" id="sidebar-overlay"></div>
+  </div>
+
+  <!-- Tool Confirmation Modal -->
+  <div class="tool-modal-backdrop" id="tool-modal-backdrop">
+    <div class="tool-modal" id="tool-modal" role="dialog" aria-modal="true" aria-labelledby="tool-modal-title">
+      <div class="tool-modal-icon" id="tool-modal-icon">⚠️</div>
+      <h2 class="tool-modal-title" id="tool-modal-title">Confirm Action</h2>
+      <p class="tool-modal-body" id="tool-modal-body">Are you sure you want to perform this action?</p>
+      <div class="tool-modal-detail" id="tool-modal-detail"></div>
+      
+      <!-- Fully Editable Email Draft Fields -->
+      <div id="email-edit-fields" style="display: none; width: 100%; flex-direction: column; gap: 12px; margin-top: 10px;">
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="email-to" style="align-self: flex-start; font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">To:</label>
+          <input type="text" id="email-to" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem;">
+        </div>
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="email-subject" style="align-self: flex-start; font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Subject:</label>
+          <input type="text" id="email-subject" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem;">
+        </div>
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="email-body" style="align-self: flex-start; font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Body:</label>
+          <textarea id="email-body" rows="6" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px 14px; color: var(--text-primary); font-family: var(--font-sans); font-size: 0.9rem; resize: vertical; line-height: 1.5;"></textarea>
+        </div>
+      </div>
+
+      <!-- Fully Editable WhatsApp Draft Fields -->
+      <div id="whatsapp-edit-fields" style="display: none; width: 100%; flex-direction: column; gap: 12px; margin-top: 10px;">
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="whatsapp-contact" style="align-self: flex-start; font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Contact:</label>
+          <input type="text" id="whatsapp-contact" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem;">
+        </div>
+        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+          <label for="whatsapp-message" style="align-self: flex-start; font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Message:</label>
+          <textarea id="whatsapp-message" rows="4" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px 14px; color: var(--text-primary); font-family: var(--font-sans); font-size: 0.9rem; resize: vertical; line-height: 1.5;"></textarea>
+        </div>
+      </div>
+
+      <div class="tool-modal-actions">
+        <button class="tool-modal-btn cancel" id="tool-modal-cancel">Cancel</button>
+        <button class="tool-modal-btn confirm" id="tool-modal-confirm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrapping with main Javascript file -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,481 @@
+import os
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse, HTMLResponse
+from pydantic import BaseModel
+from typing import Dict, Any, Optional
+import urllib.request
+import json
+
+from security import SAFE_ROOT
+from tool_dispatcher import dispatch_tool
+from tool_registry import GEMINI_TOOL_SCHEMAS, TOOL_RISK_CLASSIFICATION, TOOL_METADATA
+
+from gmail.auth import get_login_url, handle_callback_code, get_connected_email
+from gmail.token_manager import load_token, delete_token
+
+from memory.memory_manager import get_memory_context, process_incoming_message_for_memory
+from config import config_manager
+
+# Ensure the workspace and logs directory are created on startup
+os.makedirs(SAFE_ROOT, exist_ok=True)
+print(f"[*] Secure Workspace initialized at: {SAFE_ROOT}")
+
+# 2. FastAPI Application Initialize
+app = FastAPI(
+    title="Gemini AI Companion Secure Desktop Tool Backend",
+    version="1.0.0",
+    description="Local secure FastAPI server for sandboxed OS actions."
+)
+
+# 3. CORS Configuration
+# Restricting to local development ports and Electron file:// context
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex="file://.*|chrome-extension://.*|http://localhost:.*|http://127.0.0.1:.*",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Helpers for settings masking and connectivity testing
+def mask_key(key: str) -> str:
+    if not key:
+        return ""
+    if len(key) <= 10:
+        return "***********"
+    return f"{key[:6]}************{key[-3:]}"
+
+def test_gemini_key(api_key: str) -> bool:
+    api_key = api_key.strip().strip('"').strip("'")
+    if not api_key:
+        return False
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    contents = {
+        "contents": [
+            {"parts": [{"text": "Hello"}]}
+        ]
+    }
+    headers = {"Content-Type": "application/json"}
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(contents).encode("utf-8"),
+        headers=headers,
+        method="POST"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as response:
+            res = json.loads(response.read().decode("utf-8"))
+            if "candidates" in res:
+                return True
+    except Exception as e:
+        print(f"[!] Test Gemini API key failed: {e}")
+    return False
+
+def test_serper_key(api_key: str) -> bool:
+    api_key = api_key.strip().strip('"').strip("'")
+    if not api_key:
+        return False
+    url = "https://google.serper.dev/search"
+    headers = {
+        "X-API-KEY": api_key,
+        "Content-Type": "application/json"
+    }
+    payload = {
+        "q": "test",
+        "num": 1
+    }
+    try:
+        data_bytes = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(url, data=data_bytes, headers=headers, method="POST")
+        with urllib.request.urlopen(req, timeout=8) as response:
+            res = json.loads(response.read().decode("utf-8"))
+            if "searchParameters" in res or "organic" in res:
+                return True
+    except Exception as e:
+        print(f"[!] Test Serper API key failed: {e}")
+    return False
+
+# 4. Pydantic Schemas for Requests
+class ToolRequest(BaseModel):
+    tool: str
+    args: Dict[str, Any] = {}
+
+class MessageProcessRequest(BaseModel):
+    message: str
+
+class SettingsUpdateRequest(BaseModel):
+    gemini_api_key: Optional[str] = None
+    serper_api_key: Optional[str] = None
+    google_client_id: Optional[str] = None
+    google_client_secret: Optional[str] = None
+    voice_enabled: Optional[bool] = None
+    developer_mode: Optional[bool] = None
+    research_enabled: Optional[bool] = None
+    theme: Optional[str] = None
+
+class TestKeyRequest(BaseModel):
+    provider: str
+    api_key: str
+
+# 5. REST Endpoints
+@app.get("/health")
+async def health_check():
+    """
+    Health check endpoint for Electron startup synchronization.
+    """
+    return {"status": "ok"}
+
+@app.get("/settings")
+async def get_settings():
+    """
+    Returns current configuration status and masked keys.
+    """
+    return {
+        "gemini_api_key": mask_key(config_manager.get("gemini_api_key")),
+        "serper_api_key": mask_key(config_manager.get("serper_api_key")),
+        "google_client_id": config_manager.get("google_client_id") or "",
+        "google_client_secret": mask_key(config_manager.get("google_client_secret")),
+        "voice_enabled": config_manager.get("voice_enabled"),
+        "developer_mode": config_manager.get("developer_mode"),
+        "research_enabled": config_manager.get("research_enabled"),
+        "theme": config_manager.get("theme") or "dark",
+        "gemini_configured": bool(config_manager.get("gemini_api_key")),
+        "serper_configured": bool(config_manager.get("serper_api_key")),
+        "google_oauth_configured": bool(config_manager.get("google_client_id") and config_manager.get("google_client_secret"))
+    }
+
+@app.get("/settings/raw-keys")
+async def get_raw_keys():
+    """
+    Returns unmasked secrets for local client consumption (WebSocket, etc.).
+    """
+    return {
+        "gemini_api_key": config_manager.get("gemini_api_key") or "",
+        "serper_api_key": config_manager.get("serper_api_key") or ""
+    }
+
+@app.post("/settings/update")
+async def update_settings(req: SettingsUpdateRequest):
+    """
+    Bulk updates configuration settings atomically.
+    """
+    for key, val in req.dict(exclude_unset=True).items():
+        if val is not None:
+            # Handle masking preservation: if it contains asterisks, don't overwrite
+            if isinstance(val, str) and "*" in val:
+                continue
+            config_manager.set(key, val)
+    
+    success = config_manager.save()
+    if not success:
+        raise HTTPException(status_code=500, detail="Failed to save settings atomically.")
+    return {"success": True}
+
+@app.post("/settings/test")
+async def test_settings_connection(req: TestKeyRequest):
+    """
+    Tests live connectivity using a provided API key.
+    """
+    provider = req.provider.strip().lower()
+    api_key = req.api_key.strip()
+    
+    if "*" in api_key:
+        if provider == "gemini":
+            api_key = config_manager.get("gemini_api_key")
+        elif provider == "serper":
+            api_key = config_manager.get("serper_api_key")
+            
+    if not api_key:
+        return {"success": False, "provider": provider, "error": "API Key is empty."}
+        
+    success = False
+    if provider == "gemini":
+        success = test_gemini_key(api_key)
+    elif provider == "serper":
+        success = test_serper_key(api_key)
+    else:
+        raise HTTPException(status_code=400, detail=f"Unsupported provider: {provider}")
+        
+    return {
+        "success": success,
+        "provider": provider
+    }
+
+from research.research_manager import get_status
+
+@app.get("/schemas")
+async def get_schemas():
+    """
+    Exposes tool registry schemas, risk ratings, and metadata configurations.
+    """
+    return {
+        "schemas": GEMINI_TOOL_SCHEMAS,
+        "risks": TOOL_RISK_CLASSIFICATION,
+        "metadata": TOOL_METADATA
+    }
+
+@app.get("/research/status")
+async def get_research_status():
+    """
+    Returns the current progress status of the research engine.
+    """
+    status = get_status()
+    return {
+        "state": status,
+        "status": status
+    }
+
+@app.post("/tool")
+async def execute_tool(req: ToolRequest):
+    """
+    Executes a requested desktop tool securely.
+    """
+    # Verify request body
+    if not req.tool:
+        raise HTTPException(status_code=400, detail="Field 'tool' (tool name) is required.")
+
+    # Dispatch to the dispatcher
+    response = dispatch_tool(req.tool, req.args)
+    return response
+
+@app.get("/memory/context")
+async def get_memory_context_endpoint():
+    """
+    Returns the dynamic system instructions memory context summary.
+    """
+    try:
+        return get_memory_context()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to load memory context: {str(e)}")
+
+@app.post("/memory/process-message")
+async def process_message_endpoint(req: MessageProcessRequest):
+    """
+    Processes finalized message for automatic memory classification.
+    """
+    try:
+        return process_incoming_message_for_memory(req.message)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to process message for memory: {str(e)}")
+
+# 6. OAuth Authentication Endpoints
+@app.get("/auth/status")
+async def auth_status():
+    """Returns the Google connection state and user email."""
+    creds = load_token()
+    if not creds:
+        return {"connected": False, "email": None}
+    
+    email = get_connected_email(creds)
+    if not email:
+        return {"connected": False, "email": None}
+        
+    return {
+        "connected": True,
+        "email": email
+    }
+
+@app.get("/auth/login")
+async def auth_login(request: Request):
+    """Generates and returns the Google authorization URL."""
+    try:
+        # Dynamically build redirect_uri based on caller hostname (127.0.0.1 or localhost)
+        host = request.headers.get("host", "127.0.0.1:8000")
+        redirect_uri = f"http://{host}/auth/callback"
+        url = get_login_url(redirect_uri)
+        return {"url": url}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"OAuth initialization failed: {str(e)}")
+
+SUCCESS_HTML = """
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Google Authentication Successful</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      background-color: #090a0f;
+      color: #f0f3f8;
+      font-family: 'Outfit', sans-serif;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin: 0;
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(171, 71, 188, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(0, 245, 255, 0.08) 0px, transparent 50%);
+    }
+    .card {
+      background: rgba(18, 20, 29, 0.6);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 24px;
+      padding: 40px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 30px rgba(0, 245, 255, 0.05);
+      width: 420px;
+      max-width: 90%;
+    }
+    .icon {
+      font-size: 3rem;
+      color: #00f5ff;
+      text-shadow: 0 0 15px rgba(0, 245, 255, 0.4);
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.5rem;
+      margin-bottom: 12px;
+      letter-spacing: 0.5px;
+    }
+    p {
+      color: #94a3b8;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      margin-bottom: 28px;
+    }
+    .btn {
+      display: inline-block;
+      background: linear-gradient(135deg, #00f5ff 0%, #ab47bc 100%);
+      color: #000;
+      font-weight: 700;
+      text-decoration: none;
+      padding: 12px 32px;
+      border-radius: 30px;
+      box-shadow: 0 4px 15px rgba(0, 245, 255, 0.25);
+      transition: all 0.3s ease;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0, 245, 255, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">✓</div>
+    <h1>Google Account Connected</h1>
+    <p>Your Gmail account has been linked successfully.<br>You can now close this window and return to Dhana AI.</p>
+    <a href="#" class="btn" onclick="window.close()">Return To Dhana</a>
+  </div>
+</body>
+</html>
+"""
+
+ERROR_HTML = """
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Google Authentication Failed</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      background-color: #090a0f;
+      color: #f0f3f8;
+      font-family: 'Outfit', sans-serif;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin: 0;
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(171, 71, 188, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(0, 245, 255, 0.08) 0px, transparent 50%);
+    }
+    .card {
+      background: rgba(18, 20, 29, 0.6);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 24px;
+      padding: 40px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 30px rgba(0, 245, 255, 0.05);
+      width: 420px;
+      max-width: 90%;
+    }
+    .icon {
+      font-size: 3rem;
+      color: #ef4444;
+      text-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.5rem;
+      margin-bottom: 12px;
+      letter-spacing: 0.5px;
+    }
+    p {
+      color: #94a3b8;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      margin-bottom: 28px;
+    }
+    .btn {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      color: #f0f3f8;
+      font-weight: 700;
+      text-decoration: none;
+      padding: 12px 32px;
+      border-radius: 30px;
+      transition: all 0.3s ease;
+    }
+    .btn:hover {
+      background: #f0f3f8;
+      color: #000;
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">✗</div>
+    <h1>Connection Failed</h1>
+    <p>We were unable to link your Google Account.<br>{error_detail}</p>
+    <a href="#" class="btn" onclick="window.close()">Close Window</a>
+  </div>
+</body>
+</html>
+"""
+
+@app.get("/auth/callback")
+async def auth_callback(request: Request, code: str = None, state: str = None, error: str = None):
+    """Callback landing endpoint from Google OAuth login flow."""
+    if error:
+        return HTMLResponse(content=ERROR_HTML.format(error_detail=error))
+    if not code:
+        raise HTTPException(status_code=400, detail="Authorization code missing.")
+    if not state:
+        raise HTTPException(status_code=400, detail="State parameter is missing from OAuth callback.")
+    
+    # Re-build matching redirect_uri using host header
+    host = request.headers.get("host", "127.0.0.1:8000")
+    redirect_uri = f"http://{host}/auth/callback"
+    
+    success = handle_callback_code(code, state, redirect_uri)
+    if success:
+        return HTMLResponse(content=SUCCESS_HTML)
+    else:
+        return HTMLResponse(content=ERROR_HTML.format(error_detail="Code exchange failed."))
+
+@app.post("/auth/disconnect")
+async def auth_disconnect():
+    """Disconnects the connected Google Account by deleting token.json."""
+    success = delete_token()
+    return {"success": success}
+
+if __name__ == "__main__":
+    import uvicorn
+    reload_dev = bool(config_manager.get("developer_mode"))
+    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=reload_dev)

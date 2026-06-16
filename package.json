@@ -1,0 +1,25 @@
+{
+  "name": "meiko",
+  "version": "1.0.0",
+  "description": "Meiko - Realtime AI Voice Companion",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "keywords": [
+    "ai",
+    "voice",
+    "companion",
+    "electron"
+  ],
+  "author": "Dhana AI Team",
+  "license": "ISC",
+  "dependencies": {
+    "electron-store": "^8.1.0"
+  },
+  "devDependencies": {
+    "electron": "^28.2.0",
+    "electron-builder": "^24.9.1"
+  }
+}

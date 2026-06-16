@@ -1,0 +1,12 @@
+{
+  "config_version": 1,
+  "gemini_api_key": "",
+  "serper_api_key": "",
+  "google_client_id": "",
+  "google_client_secret": "",
+  "open_weather_api_key": "",
+  "voice_enabled": true,
+  "developer_mode": false,
+  "research_enabled": true,
+  "theme": "dark"
+}

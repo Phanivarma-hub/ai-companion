@@ -1,0 +1,450 @@
+import { MessageStore } from './message_store.js';
+import { ConversationManager } from './conversation_manager.js';
+import { GeminiClient } from './gemini-client.js';
+import { CONFIG } from '../config/settings.js';
+
+const storage = {
+  getItem: (key) => {
+    if (window.electronAPI && window.electronAPI.store) {
+      return window.electronAPI.store.get(key);
+    }
+    return window.localStorage.getItem(key);
+  },
+  setItem: (key, value) => {
+    if (window.electronAPI && window.electronAPI.store) {
+      return window.electronAPI.store.set(key, value);
+    }
+    return window.localStorage.setItem(key, value);
+  },
+  removeItem: (key) => {
+    if (window.electronAPI && window.electronAPI.store) {
+      return window.electronAPI.store.delete(key);
+    }
+    return window.localStorage.removeItem(key);
+  }
+};
+
+export const ChatSettings = {
+  showCaptions: true,
+  speakResponses: true,
+  autoScroll: true,
+  showTimestamps: true,
+  debugMode: false,
+
+  load() {
+    this.showCaptions = storage.getItem('gemini_chat_show_captions') !== 'false';
+    this.speakResponses = storage.getItem('gemini_chat_speak_responses') !== 'false';
+    this.autoScroll = storage.getItem('gemini_chat_auto_scroll') !== 'false';
+    this.showTimestamps = storage.getItem('gemini_chat_show_timestamps') !== 'false';
+    this.debugMode = storage.getItem('gemini_chat_debug_mode') === 'true';
+  },
+
+  save() {
+    storage.setItem('gemini_chat_show_captions', this.showCaptions);
+    storage.setItem('gemini_chat_speak_responses', this.speakResponses);
+    storage.setItem('gemini_chat_auto_scroll', this.autoScroll);
+    storage.setItem('gemini_chat_show_timestamps', this.showTimestamps);
+    storage.setItem('gemini_chat_debug_mode', this.debugMode);
+  }
+};
+
+export class ChatManager {
+  constructor(options = {}) {
+    this.audioManager = null;
+    this.geminiClient = null;
+    this.isSessionActive = false;
+    this.isMuted = false;
+
+    // Elements & components
+    this.chatPanel = options.chatPanel;
+    this.inputBox = options.inputBox;
+    this.statusIndicator = options.statusIndicator;
+    this.orbController = options.orbController; // callbacks to adjust orb size/glow
+    
+    // Tools Dispatcher reference
+    this.toolDispatcher = options.toolDispatcher;
+    this.warningTools = options.warningTools || new Set();
+    this.toolLabels = options.toolLabels || {};
+    this.showConfirmationModal = options.showConfirmationModal;
+    this.renderActionCard = options.renderActionCard;
+
+    // Callbacks
+    this.onDebugLog = options.onDebugLog || (() => {});
+    this.onAudioSentDot = options.onAudioSentDot || (() => {});
+    this.onSessionStarted = options.onSessionStarted || (() => {});
+    this.onSessionStopped = options.onSessionStopped || (() => {});
+    this.onSessionError = options.onSessionError || (() => {});
+    this.onToolActivityLog = options.onToolActivityLog || (() => {});
+
+    // Setup Message Store
+    this.messageStore = new MessageStore();
+    
+    // Initialize settings
+    ChatSettings.load();
+
+    // Callbacks from UI
+    if (this.chatPanel) {
+      this.chatPanel.setSettings(ChatSettings);
+    }
+    
+    // Active assistant response parameters
+    this.currentAssistantMessageId = null;
+    this.currentAssistantMessageText = '';
+
+    // Create Conversation Manager
+    this.conversationManager = new ConversationManager(
+      this.messageStore,
+      null, // set later in startSession
+      {
+        onStateChange: (state) => this.handleStateChange(state),
+        onMessageAdded: (msg, isPartial) => this.handleMessageAdded(msg, isPartial),
+        onMessageUpdated: (msg, isPartial) => this.handleMessageUpdated(msg, isPartial),
+        onInterrupted: () => this.handleLocalInterruption()
+      }
+    );
+
+    // Audio amplitude tracking for interruptions
+    this.AMPLITUDE_INTERRUPT_THRESHOLD = 0.07;
+    this.consecutiveLoudFrames = 0;
+  }
+
+  handleStateChange(state) {
+    if (this.statusIndicator) {
+      this.statusIndicator.updateStatus(state);
+    }
+    if (this.orbController && this.orbController.updateState) {
+      this.orbController.updateState(state);
+    }
+  }
+
+  handleMessageAdded(message, isPartial) {
+    if (this.chatPanel) {
+      this.chatPanel.renderMessage(message, isPartial);
+    }
+  }
+
+  handleMessageUpdated(message, isPartial) {
+    if (this.chatPanel) {
+      this.chatPanel.updateMessage(message, isPartial);
+    }
+  }
+
+  handleLocalInterruption() {
+    // Stop local playback instantly
+    if (this.audioManager) {
+      this.audioManager.stopPlayback();
+    }
+    
+    // If the assistant was in the middle of speaking, finalize/truncate the bubble text
+    if (this.currentAssistantMessageId) {
+      const msg = this.messageStore.updateMessageContent(
+        this.currentAssistantMessageId,
+        this.currentAssistantMessageText + ' [interrupted]'
+      );
+      if (msg && this.chatPanel) {
+        this.chatPanel.updateMessage(msg, false);
+      }
+      this.currentAssistantMessageId = null;
+      this.currentAssistantMessageText = '';
+    }
+
+    this.conversationManager.setState('listening');
+  }
+
+  async startSession(apiKey, model, voiceName, systemInstruction) {
+    if (this.isSessionActive) return;
+
+    this.conversationManager.setState('connecting');
+    
+    try {
+      // 1. Initialize AudioManager
+      const { AudioManager } = await import('../audio/audio-manager.js');
+      this.audioManager = new AudioManager(
+        // onAudioChunk
+        (base64PCM) => {
+          if (this.geminiClient && this.geminiClient.isConnected && !this.isMuted) {
+            this.geminiClient.sendAudioChunk(base64PCM);
+          }
+        },
+        // onMicAmplitude
+        (amplitude) => {
+          if (this.orbController && this.orbController.adjustMicAmplitude) {
+            this.orbController.adjustMicAmplitude(amplitude);
+          }
+
+          // Interrupt model if user speaks during playback
+          const isAiSpeaking = this.audioManager && this.audioManager.player.activeSources.length > 0;
+          if (isAiSpeaking && !this.isMuted) {
+            if (amplitude > this.AMPLITUDE_INTERRUPT_THRESHOLD) {
+              this.consecutiveLoudFrames++;
+              if (this.consecutiveLoudFrames >= 3) {
+                this.consecutiveLoudFrames = 0;
+                this.handleLocalInterruption();
+              }
+            } else {
+              this.consecutiveLoudFrames = 0;
+            }
+          }
+        },
+        // onPlaybackVolume
+        (rms) => {
+          if (this.orbController && this.orbController.adjustPlaybackVolume) {
+            this.orbController.adjustPlaybackVolume(rms);
+          }
+        }
+      );
+
+      await this.audioManager.init();
+
+      // 2. Setup Gemini client with the primary model
+      this.geminiClient = new GeminiClient({
+        apiKey,
+        model,
+        voiceName,
+        systemInstruction,
+
+        onDebug: (msg) => {
+          if (ChatSettings.debugMode && this.onDebugLog) {
+            this.onDebugLog(msg);
+          }
+          console.log('[Gemini Debug]', msg);
+        },
+
+        onToolCall: (toolCall) => {
+          this.handleToolCall(toolCall);
+        },
+
+        onAudioResponse: (base64PCM) => {
+          // Speak responses toggle control
+          if (ChatSettings.speakResponses && this.audioManager) {
+            this.audioManager.playAudioChunk(base64PCM);
+          }
+          this.conversationManager.setState('speaking');
+        },
+
+        onTextResponse: (text, source = 'text') => {
+          if (!this.currentAssistantMessageId) {
+            // First chunk of assistant response, create message
+            const message = this.messageStore.addMessage('assistant', source, text);
+            this.currentAssistantMessageId = message.id;
+            this.currentAssistantMessageText = text;
+            this.handleMessageAdded(message, false);
+          } else {
+            this.currentAssistantMessageText += text;
+            const msg = this.messageStore.updateMessageContent(
+              this.currentAssistantMessageId,
+              this.currentAssistantMessageText
+            );
+            if (msg) {
+              this.handleMessageUpdated(msg, false);
+            }
+          }
+        },
+
+        onInputTranscription: (text, isPartial) => {
+          this.conversationManager.handleInputTranscription(text, isPartial);
+        },
+
+        onAudioSent: () => {
+          if (this.onAudioSentDot) this.onAudioSentDot();
+        },
+
+        onTurnComplete: () => {
+          this.currentAssistantMessageId = null;
+          this.currentAssistantMessageText = '';
+          setTimeout(() => {
+            if (this.isSessionActive && this.conversationManager.state === 'speaking') {
+              this.conversationManager.setState('listening');
+            }
+          }, 800);
+        },
+
+        onInterrupted: () => {
+          this.handleLocalInterruption();
+        },
+
+        onStatusChange: (status) => {
+          if (status === 'connected') {
+            this.isSessionActive = true;
+            this.conversationManager.setState('listening');
+            if (this.onSessionStarted) this.onSessionStarted();
+
+            // Start streaming mic audio chunks
+            if (this.audioManager) {
+              this.audioManager.startRecording().catch(err => {
+                console.error('Microphone error:', err);
+                this.stopSession();
+              });
+            }
+          } else if (status === 'disconnected') {
+            this.stopSession();
+          }
+        },
+
+        onError: (errorMsg) => {
+          if (this.onSessionError) this.onSessionError(errorMsg);
+          this.stopSession();
+        }
+      });
+
+      // Bind gemini client to conversation manager
+      this.conversationManager.geminiClient = this.geminiClient;
+
+      // Connect client WebSocket
+      this.geminiClient.connect();
+
+    } catch (err) {
+      console.error('Session start failed:', err);
+      if (this.onSessionError) this.onSessionError(err.message);
+      this.stopSession();
+    }
+  }
+
+  stopSession() {
+    if (!this.isSessionActive && !this.geminiClient && !this.audioManager) return;
+    this.isSessionActive = false;
+    this.conversationManager.setState('idle');
+
+    if (this.audioManager) {
+      const am = this.audioManager;
+      this.audioManager = null;
+      am.shutdown();
+    }
+
+    if (this.geminiClient) {
+      const client = this.geminiClient;
+      this.geminiClient = null;
+      client.disconnect();
+    }
+
+    this.currentAssistantMessageId = null;
+    this.currentAssistantMessageText = '';
+
+    if (this.onSessionStopped) this.onSessionStopped();
+  }
+
+  toggleMute() {
+    if (!this.isSessionActive) return;
+    this.isMuted = !this.isMuted;
+    return this.isMuted;
+  }
+
+  // Handle Tool Calling Integration through ChatManager orchestrator
+  async handleToolCall({ id, name, args }) {
+    // 1. Determine active execution state for status indicators
+    let executionState = 'executing';
+    if (name === 'draft_email') {
+      executionState = 'drafting_email';
+    } else if (name === 'search_emails') {
+      executionState = 'searching_inbox';
+    } else if (name === 'send_email' || name === 'reply_email') {
+      executionState = 'sending_email';
+    } else if (name === 'draft_whatsapp_message') {
+      executionState = 'drafting_whatsapp';
+    } else if (name === 'send_whatsapp_message') {
+      executionState = 'sending_whatsapp';
+    } else if (['save_core_memory', 'retrieve_memory', 'save_note', 'read_notes', 'read_emails', 'summarize_emails', 'scrape_url', 'summarize_website', 'research_topic', 'news_digest', 'multi_page_research'].includes(name)) {
+      executionState = name;
+    }
+
+    this.conversationManager.setState(executionState);
+    const label = this.toolLabels[name] || `Running ${name}`;
+
+    let logEntry = null;
+    if (this.onToolActivityLog) {
+      logEntry = this.onToolActivityLog(`⚙️ ${label}...`, 'tool');
+    }
+
+    const toolMeta = this.toolDispatcher ? this.toolDispatcher.metadata[name] : null;
+    const requiresConfirmation = toolMeta ? toolMeta.requires_confirmation : this.warningTools.has(name);
+
+    if (requiresConfirmation && this.showConfirmationModal) {
+      const confirmed = await this.showConfirmationModal(name, args);
+      if (!confirmed) {
+        if (logEntry) logEntry.innerText = `⊘ ${label} — cancelled`;
+        if (this.geminiClient) {
+          this.geminiClient.sendToolResponse(id, name, {
+            success: false,
+            message: 'Action was cancelled by the user.',
+            data: {}
+          });
+        }
+        this.conversationManager.setState('listening');
+        return;
+      }
+    }
+
+    let pollingInterval = null;
+    const isResearchTool = ['scrape_url', 'summarize_website', 'research_topic', 'news_digest', 'multi_page_research'].includes(name);
+    if (isResearchTool) {
+      pollingInterval = setInterval(async () => {
+        try {
+          const res = await fetch(`${this.toolDispatcher.backendUrl}/research/status`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.state && data.state !== 'idle') {
+              this.conversationManager.setState(data.state);
+            }
+          }
+        } catch (e) {
+          console.warn("Error polling research status:", e);
+        }
+      }, 500);
+    }
+
+    let result;
+    try {
+      if (this.toolDispatcher) {
+        result = await this.toolDispatcher.execute(name, args);
+      } else {
+        throw new Error('Tool dispatcher unavailable');
+      }
+
+      if (result.auth_required) {
+        if (this.onDebugLog) {
+          this.onDebugLog("Gmail account is not connected. Open Settings to connect your Google Account.");
+        }
+        if (logEntry) {
+          logEntry.innerText = `✗ ${label}: Gmail Account not connected.`;
+        }
+      } else {
+        if (logEntry) {
+          logEntry.innerText = result.success
+            ? `✓ ${label}`
+            : `✗ ${label}: ${result.message}`;
+        }
+      }
+
+      if (result.success && (name === 'send_email' || name === 'reply_email')) {
+        this.conversationManager.setState('email_sent');
+        // Let the user see "Email Sent" briefly
+        await new Promise(resolve => setTimeout(resolve, 1500));
+      }
+
+      if (result.success && name === 'send_whatsapp_message') {
+        this.conversationManager.setState('whatsapp_sent');
+        // Let the user see "WhatsApp Sent" briefly
+        await new Promise(resolve => setTimeout(resolve, 1500));
+      }
+
+      if (result.success && result.data && result.data.renderCard === true && result.data.cardSpec && this.renderActionCard) {
+        this.renderActionCard(result.data.cardSpec);
+      }
+    } catch (err) {
+      result = {
+        success: false,
+        message: `Execution failed: ${err.message}`,
+        data: {}
+      };
+      if (logEntry) logEntry.innerText = `✗ ${label}: ${err.message}`;
+    } finally {
+      if (pollingInterval) {
+        clearInterval(pollingInterval);
+      }
+    }
+
+    if (this.geminiClient) {
+      this.geminiClient.sendToolResponse(id, name, result);
+    }
+  }
+}
