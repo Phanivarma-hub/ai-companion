@@ -190,7 +190,7 @@ async function initApp() {
       document.body.className = state;
 
       // Update badge
-      if (state === 'idle' || state === 'listening' || state === 'transcribing' || state === 'thinking' || state === 'speaking' || state === 'executing' || 
+      if (state === 'idle' || state === 'listening' || state === 'muted' || state === 'transcribing' || state === 'thinking' || state === 'speaking' || state === 'executing' || 
           state === 'drafting_email' || state === 'connecting_gmail' || state === 'searching_inbox' || state === 'sending_email' || state === 'email_sent') {
         badgeConnection.className = 'status-badge connected';
         badgeStatusText.innerText = 'Connected';
@@ -204,6 +204,7 @@ async function initApp() {
 
       switch (state) {
         case 'listening':
+        case 'muted':
           orbCore.classList.add('idle');
           break;
         case 'connecting':

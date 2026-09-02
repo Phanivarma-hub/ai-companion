@@ -148,7 +148,7 @@ export class ChatManager {
       this.currentAssistantMessageText = '';
     }
 
-    this.conversationManager.setState('listening');
+    this.conversationManager.setState(this.isMuted ? 'muted' : 'listening');
   }
 
   async startSession(apiKey, model, voiceName, systemInstruction) {
@@ -254,7 +254,7 @@ export class ChatManager {
           this.currentAssistantMessageText = '';
           setTimeout(() => {
             if (this.isSessionActive && this.conversationManager.state === 'speaking') {
-              this.conversationManager.setState('listening');
+              this.conversationManager.setState(this.isMuted ? 'muted' : 'listening');
             }
           }, 800);
         },
@@ -326,6 +326,23 @@ export class ChatManager {
   toggleMute() {
     if (!this.isSessionActive) return;
     this.isMuted = !this.isMuted;
+
+    if (this.isMuted) {
+      // Tell Gemini to flush and process whatever speech was buffered before muting
+      if (this.geminiClient && this.geminiClient.isConnected) {
+        this.geminiClient.sendAudioStreamEnd();
+      }
+
+      // Reflect muted status on companion indicator if not currently busy
+      if (this.conversationManager.state === 'listening' || this.conversationManager.state === 'transcribing') {
+        this.conversationManager.setState('muted');
+      }
+    } else {
+      // Unmuted: return to listening if was muted
+      if (this.conversationManager.state === 'muted') {
+        this.conversationManager.setState('listening');
+      }
+    }
     return this.isMuted;
   }
 

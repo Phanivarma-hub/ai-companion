@@ -18,6 +18,10 @@ export class StatusIndicator {
         text = 'Listening...';
         icon = '🎤';
         break;
+      case 'muted':
+        text = 'Microphone Muted';
+        icon = '🔇';
+        break;
       case 'transcribing':
         text = 'Transcribing...';
         icon = '📝';

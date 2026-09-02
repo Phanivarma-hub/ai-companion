@@ -573,6 +573,24 @@ export class GeminiClient {
   }
 
   /**
+   * Signals to the Gemini Live API that user audio streaming has stopped or paused.
+   * Flushes any cached audio on the server side so the model processes speech immediately.
+   */
+  sendAudioStreamEnd() {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+
+    const endMessage = {
+      realtimeInput: {
+        audioStreamEnd: true
+      }
+    };
+
+    this.onDebug('Sending audioStreamEnd signal to commit audio buffer.');
+    console.log('Sending audioStreamEnd to Gemini Live API:', endMessage);
+    this.ws.send(JSON.stringify(endMessage));
+  }
+
+  /**
    * Sends a client content message (text turn) to the session.
    * @param {string} text - The user typed text.
    * @param {boolean} turnComplete - Defaults to true.

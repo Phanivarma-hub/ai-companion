@@ -66,13 +66,11 @@ A **Fully Dynamic Personality System** has been implemented, eliminating hardcod
 * **`renderer/css/style.css` [UPDATED]**: Added premium dark glassmorphic styling for the new tab headers, notes grid columns, note cards, reminder schedules, form inputs, modals, and bouncing animations.
 * **`renderer/config/settings.js` [UPDATED]**: Set `DEFAULT_MODEL` to `'models/gemini-live-2.5-flash-native-audio'` (the active, supported stable Live API model).
 * **`renderer/app.js` [UPDATED]**: Synchronized settings dynamically using backend `/settings` REST calls. Built tab switching, notes CRUD AJAX calls, reminder scheduling forms, 5-second checking interval loop, triggered modals, audio beep synth fallback, standard browser SpeechSynthesis vocalization, and registered reminder tool labels.
-* **`renderer/ui/status_indicator.js` [UPDATED]**: Added status mappings and icon assets for the new reminder tools.
-* **`renderer/ai/gemini-client.js` [UPDATED]**: Updated the connection fallback logic to cycle between `'models/gemini-live-2.5-flash-native-audio'` and `'models/gemini-3.1-flash-live-preview'`, standardized all parameter types in `TOOL_DECLARATIONS` to lowercase to satisfy API schema validation checks, fixed a session teardown race condition in the WebSocket close fallback logic, and updated the WebSocket audio chunk structure from the deprecated `mediaChunks` array to the new `audio` object inside `realtimeInput` to resolve WebSocket connection error 1007.
-* **`renderer/ai/personality.js` [UPDATED]**: Replaced 9KB of hardcoded prompts and rules with a clean, minimal fallback instructions string.
-* **`renderer/ai/chat_manager.js` [UPDATED]**: Added a defensive `audioManager` safety check inside the `onStatusChange` connected callback to prevent runtime TypeError during async reconnection/fallback.
-* **`renderer/ai/tool_dispatcher.js` [UPDATED]**: Removed redundant headers key injection logic (`X-Gemini-API-Key`).
-* **`renderer/ai/conversation_manager.js` [UPDATED]**: Removed redundant headers key injection logic (`X-Gemini-API-Key`).
-* **`renderer/ui/status_indicator.js`**: Maps active research sub-phase status strings to icons and labels.
+* **`renderer/ui/status_indicator.js` [UPDATED]**: Added status mapping for `'muted'` state (`🔇 Microphone Muted`), along with reminder and research tool status icons and labels.
+* **`renderer/ai/gemini-client.js` [UPDATED]**: Added `sendAudioStreamEnd()` to send `{"realtimeInput": {"audioStreamEnd": true}}` to flush pending audio buffers and commit speech turns to Gemini Live API.
+* **`renderer/ai/chat_manager.js` [UPDATED]**: Updated `toggleMute()` to send `audioStreamEnd` and transition to `'muted'` state; ensured `onTurnComplete` and interruptions respect muted state. Relies on Gemini server-side VAD for automatic end-of-speech turn detection (removed client-side silence timer that was prematurely closing the audio stream and causing permanent 'thinking' lockups).
+* **`renderer/audio/recorder.js` [UPDATED]**: Added chunk buffering to accumulate PCM samples into ~32ms (512 samples) buffers to prevent network contention from excessive 8ms WebSocket frames, with buffer flushing on `stop()`.
+* **`renderer/app.js` [UPDATED]**: Added `'muted'` state support in `orbController` to maintain connected badge and idle orb animation while mic is muted.
 
 ---
 

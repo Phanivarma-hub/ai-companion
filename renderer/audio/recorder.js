@@ -7,12 +7,16 @@ export class AudioRecorder {
     this.sourceNode = null;
     this.workletNode = null;
     this.isRecording = false;
+    this.chunkBuffer = [];
+    this.bufferedSampleCount = 0;
   }
 
   async start(audioContext) {
     if (this.isRecording) return;
     
     this.audioContext = audioContext;
+    this.chunkBuffer = [];
+    this.bufferedSampleCount = 0;
 
     try {
       // 1. Request microphone access
@@ -39,7 +43,7 @@ export class AudioRecorder {
         const arrayBuffer = event.data; // This is the raw PCM Int16 ArrayBuffer
         const int16Array = new Int16Array(arrayBuffer);
         
-        // Calculate amplitude for UI visualizer & interruption checks
+        // Calculate amplitude for UI visualizer & interruption checks on every frame
         let sum = 0;
         for (let i = 0; i < int16Array.length; i++) {
           sum += Math.abs(int16Array[i] / 32768.0);
@@ -49,10 +53,24 @@ export class AudioRecorder {
           this.onAmplitudeChange(averageAmplitude);
         }
 
-        // Convert the raw Int16 PCM buffer to base64
-        const base64Data = this.arrayBufferToBase64(arrayBuffer);
-        if (this.onAudioChunk) {
-          this.onAudioChunk(base64Data);
+        // Buffer audio chunks to ~32ms (512 samples at 16kHz) for optimal WebSocket packet rate
+        this.chunkBuffer.push(int16Array);
+        this.bufferedSampleCount += int16Array.length;
+
+        if (this.bufferedSampleCount >= 512) {
+          const merged = new Int16Array(this.bufferedSampleCount);
+          let offset = 0;
+          for (const chunk of this.chunkBuffer) {
+            merged.set(chunk, offset);
+            offset += chunk.length;
+          }
+          this.chunkBuffer = [];
+          this.bufferedSampleCount = 0;
+
+          const base64Data = this.arrayBufferToBase64(merged.buffer);
+          if (this.onAudioChunk) {
+            this.onAudioChunk(base64Data);
+          }
         }
       };
 
@@ -73,6 +91,23 @@ export class AudioRecorder {
   stop() {
     if (!this.isRecording) return;
     this.isRecording = false;
+
+    // Flush any remaining buffered samples
+    if (this.chunkBuffer && this.chunkBuffer.length > 0 && this.bufferedSampleCount > 0) {
+      const merged = new Int16Array(this.bufferedSampleCount);
+      let offset = 0;
+      for (const chunk of this.chunkBuffer) {
+        merged.set(chunk, offset);
+        offset += chunk.length;
+      }
+      this.chunkBuffer = [];
+      this.bufferedSampleCount = 0;
+
+      const base64Data = this.arrayBufferToBase64(merged.buffer);
+      if (this.onAudioChunk) {
+        this.onAudioChunk(base64Data);
+      }
+    }
 
     if (this.workletNode) {
       this.workletNode.disconnect();
