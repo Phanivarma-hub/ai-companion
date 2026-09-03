@@ -395,6 +395,7 @@ export class GeminiClient {
     this.onStatusChange = options.onStatusChange || (() => {});
     this.onError = options.onError || (() => {});
     this.onAudioSent = options.onAudioSent || (() => {});
+    this.onVideoSent = options.onVideoSent || (() => {});
     this.onDebug = options.onDebug || (() => {});
     // Called when Gemini requests a tool execution — handled in app.js
     this.onToolCall = options.onToolCall || (() => {});
@@ -402,6 +403,7 @@ export class GeminiClient {
     this.ws = null;
     this.isConnected = false;
     this.lastChunkLogTime = 0;
+    this.lastVideoLogTime = 0;
 
     // Fallback/Retry states
     this.setupCompleteReceived = false;
@@ -570,6 +572,34 @@ export class GeminiClient {
     }
 
     this.onAudioSent();
+  }
+
+  /**
+   * Sends a JPEG video frame (webcam or screen share) to the Gemini Live session.
+   * Uses the realtimeInput mediaChunks envelope.
+   * @param {string} base64JPEG - The base64-encoded JPEG image frame.
+   */
+  sendVideoFrame(base64JPEG) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+
+    const videoMessage = {
+      realtimeInput: {
+        video: {
+          mimeType: 'image/jpeg',
+          data: base64JPEG
+        }
+      }
+    };
+
+    this.ws.send(JSON.stringify(videoMessage));
+
+    // Log once every 5 seconds to keep debug console clean
+    if (!this.lastVideoLogTime || Date.now() - this.lastVideoLogTime > 5000) {
+      this.onDebug(`Streaming vision frame... (base64 size: ${base64JPEG.length} bytes)`);
+      this.lastVideoLogTime = Date.now();
+    }
+
+    this.onVideoSent();
   }
 
   /**

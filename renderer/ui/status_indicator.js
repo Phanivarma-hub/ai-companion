@@ -22,6 +22,14 @@ export class StatusIndicator {
         text = 'Microphone Muted';
         icon = '🔇';
         break;
+      case 'vision_webcam':
+        text = 'Webcam Streaming';
+        icon = '📷';
+        break;
+      case 'vision_screen':
+        text = 'Screen Sharing';
+        icon = '🖥️';
+        break;
       case 'transcribing':
         text = 'Transcribing...';
         icon = '📝';

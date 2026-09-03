@@ -1,6 +1,7 @@
 import { MessageStore } from './message_store.js';
 import { ConversationManager } from './conversation_manager.js';
 import { GeminiClient } from './gemini-client.js';
+import { VisionCapture } from '../video/vision_capture.js';
 import { CONFIG } from '../config/settings.js';
 
 const storage = {
@@ -71,10 +72,37 @@ export class ChatManager {
     // Callbacks
     this.onDebugLog = options.onDebugLog || (() => {});
     this.onAudioSentDot = options.onAudioSentDot || (() => {});
+    this.onVideoSentDot = options.onVideoSentDot || (() => {});
+    this.onVisionModeChange = options.onVisionModeChange || (() => {});
     this.onSessionStarted = options.onSessionStarted || (() => {});
     this.onSessionStopped = options.onSessionStopped || (() => {});
     this.onSessionError = options.onSessionError || (() => {});
     this.onToolActivityLog = options.onToolActivityLog || (() => {});
+
+    // Vision Capture module
+    this.visionCapture = new VisionCapture({
+      fps: 1,
+      maxDimension: 768,
+      quality: 0.6,
+      onFrame: (base64JPEG) => {
+        if (this.geminiClient && this.geminiClient.isConnected) {
+          this.geminiClient.sendVideoFrame(base64JPEG);
+        }
+      },
+      onModeChange: (mode) => {
+        if (this.onVisionModeChange) {
+          this.onVisionModeChange(mode);
+        }
+        if (this.onDebugLog) {
+          this.onDebugLog(`Vision mode transitioned to: ${mode}`);
+        }
+      },
+      onError: (errMsg) => {
+        if (this.onDebugLog) {
+          this.onDebugLog(`Vision error: ${errMsg}`);
+        }
+      }
+    });
 
     // Setup Message Store
     this.messageStore = new MessageStore();
@@ -249,6 +277,10 @@ export class ChatManager {
           if (this.onAudioSentDot) this.onAudioSentDot();
         },
 
+        onVideoSent: () => {
+          if (this.onVideoSentDot) this.onVideoSentDot();
+        },
+
         onTurnComplete: () => {
           this.currentAssistantMessageId = null;
           this.currentAssistantMessageText = '';
@@ -305,6 +337,10 @@ export class ChatManager {
     this.isSessionActive = false;
     this.conversationManager.setState('idle');
 
+    if (this.visionCapture) {
+      this.visionCapture.stop();
+    }
+
     if (this.audioManager) {
       const am = this.audioManager;
       this.audioManager = null;
@@ -344,6 +380,47 @@ export class ChatManager {
       }
     }
     return this.isMuted;
+  }
+
+  get visionMode() {
+    return this.visionCapture ? this.visionCapture.mode : 'off';
+  }
+
+  get visionVideoElement() {
+    return this.visionCapture ? this.visionCapture.videoElement : null;
+  }
+
+  get isVisionCapturing() {
+    return this.visionCapture ? this.visionCapture.isCapturing : false;
+  }
+
+  async toggleVision(targetMode) {
+    if (!this.isSessionActive) {
+      if (this.onDebugLog) {
+        this.onDebugLog('Cannot toggle vision: Gemini Live session is not active.');
+      }
+      return 'off';
+    }
+
+    if (!this.visionCapture) return 'off';
+
+    // If currently running targetMode, toggle off
+    if (this.visionCapture.mode === targetMode) {
+      this.visionCapture.stop();
+      return 'off';
+    }
+
+    try {
+      if (targetMode === 'webcam') {
+        await this.visionCapture.startWebcam();
+      } else if (targetMode === 'screen') {
+        await this.visionCapture.startScreenShare();
+      }
+      return this.visionCapture.mode;
+    } catch (err) {
+      console.error(`ChatManager: Failed to switch vision mode to ${targetMode}:`, err);
+      return 'off';
+    }
   }
 
   // Handle Tool Calling Integration through ChatManager orchestrator

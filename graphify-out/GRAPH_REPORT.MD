@@ -12,8 +12,8 @@ A **Fully Dynamic Personality System** has been implemented, eliminating hardcod
 ---
 
 ### Desktop Architecture & Electron Components:
-* **`electron/main.js` [UPDATED]**: Main process entry point. Creates the application window, launches a beautiful glassmorphic splash/loading screen, handles tray events, manages global shortcuts (`Ctrl+Shift+Q`), sets up system auto-start parameters, uses a request timeout during health-check polling to prevent indefinite startup hangs, and registers an IPC listener for `log-renderer` to forward logs to terminal and append to `logs/app.log`.
-* **`electron/preload.js` [UPDATED]**: Preload script exposing desktop APIs and the `logRenderer` method to renderer context safely.
+* **`electron/main.js` [UPDATED]**: Main process entry point. Creates the application window, launches splash screen, handles tray events, registers global shortcuts (`Ctrl+Shift+Q`), sets auto-start, registers `setDisplayMediaRequestHandler` and `setPermissionRequestHandler` to enable seamless screen/window capture via `getDisplayMedia()`, and exposes `get-desktop-sources` IPC handler via `desktopCapturer`.
+* **`electron/preload.js` [UPDATED]**: Preload script exposing desktop APIs, `logRenderer`, and `getDesktopSources` method to renderer context safely.
 * **`electron/backend-manager.js` [UPDATED]**: Autostart utility that automatically detects local virtual environments, tests the viability of global python commands (`python`, `py`, `python3`) using `execSync` to prevent launching missing commands, starts the FastAPI backend, redirects child streams to the parent terminal for live logging, and automatically finds and terminates any process blocking port 8000 on startup to prevent port conflicts.
 
 ---
@@ -61,16 +61,16 @@ A **Fully Dynamic Personality System** has been implemented, eliminating hardcod
 
 ---
 
-### Web Components (Client-side):
-* **`renderer/index.html` [UPDATED]**: Refactored the main panel into a tabbed layout (Chat vs Notes & Reminders), added UI fields for listing, searching, creating, editing notes, scheduling reminders manually, and custom triggered alert modals.
-* **`renderer/css/style.css` [UPDATED]**: Added premium dark glassmorphic styling for the new tab headers, notes grid columns, note cards, reminder schedules, form inputs, modals, and bouncing animations.
+### Web & Multimodal Vision Components (Client-side):
+* **`renderer/video/vision_capture.js` [NEW]**: Real-time webcam and screen-share frame extractor. Runs at 1 FPS, captures video stream, resizes maintaining aspect ratio to a 768x768 envelope, encodes frames to base64 JPEG at 0.6 quality, and dispatches to Gemini Live API.
+* **`renderer/index.html` [UPDATED]**: Added webcam and screen-sharing toggle control buttons in the footer controls bar, header vision status indicator badge with pulse dot, and a floating Picture-in-Picture (PiP) live video preview container.
+* **`renderer/css/style.css` [UPDATED]**: Added button active state styles with cyan and purple neon glows, and dark glassmorphic styling for the floating Vision PiP preview card.
 * **`renderer/config/settings.js` [UPDATED]**: Set `DEFAULT_MODEL` to `'models/gemini-live-2.5-flash-native-audio'` (the active, supported stable Live API model).
-* **`renderer/app.js` [UPDATED]**: Synchronized settings dynamically using backend `/settings` REST calls. Built tab switching, notes CRUD AJAX calls, reminder scheduling forms, 5-second checking interval loop, triggered modals, audio beep synth fallback, standard browser SpeechSynthesis vocalization, and registered reminder tool labels.
-* **`renderer/ui/status_indicator.js` [UPDATED]**: Added status mapping for `'muted'` state (`🔇 Microphone Muted`), along with reminder and research tool status icons and labels.
-* **`renderer/ai/gemini-client.js` [UPDATED]**: Added `sendAudioStreamEnd()` to send `{"realtimeInput": {"audioStreamEnd": true}}` to flush pending audio buffers and commit speech turns to Gemini Live API.
-* **`renderer/ai/chat_manager.js` [UPDATED]**: Updated `toggleMute()` to send `audioStreamEnd` and transition to `'muted'` state; ensured `onTurnComplete` and interruptions respect muted state. Relies on Gemini server-side VAD for automatic end-of-speech turn detection (removed client-side silence timer that was prematurely closing the audio stream and causing permanent 'thinking' lockups).
+* **`renderer/app.js` [UPDATED]**: Wired webcam and screen-share buttons, floating PiP preview element, track teardown on close/session stop, header vision badge, and developer log events.
+* **`renderer/ui/status_indicator.js` [UPDATED]**: Added status mappings for `'vision_webcam'` (`📷 Webcam Streaming`) and `'vision_screen'` (`🖥️ Screen Sharing`).
+* **`renderer/ai/gemini-client.js` [UPDATED]**: Added `sendVideoFrame()` transmitting JPEG frames via `realtimeInput.video` directly over the active WebSocket, and rate-limited developer logging.
+* **`renderer/ai/chat_manager.js` [UPDATED]**: Integrated `VisionCapture` instance, exposed `toggleVision(mode)` method, piped video frames to `geminiClient.sendVideoFrame()`, and ensured clean stream teardown when the session stops.
 * **`renderer/audio/recorder.js` [UPDATED]**: Added chunk buffering to accumulate PCM samples into ~32ms (512 samples) buffers to prevent network contention from excessive 8ms WebSocket frames, with buffer flushing on `stop()`.
-* **`renderer/app.js` [UPDATED]**: Added `'muted'` state support in `orbController` to maintain connected badge and idle orb animation while mic is muted.
 
 ---
 
@@ -112,4 +112,11 @@ A **Fully Dynamic Personality System** has been implemented, eliminating hardcod
 * **`backend/config/config_manager.py`**: Renamed configuration folders/keys and updated production environment variable to `MEIKO_PROD`.
 * **`electron/backend-manager.js`**: Switched backend production environment variable setting to `MEIKO_PROD`.
 * **`PRODUCTION_AUDIT_REPORT.md`**: Cleaned up historical brand references.
+
+---
+
+### Memory Reset [UPDATED]:
+* **`backend/data/memory/facts.json`**: Reset all stored facts to empty list (`{"facts": []}`).
+* **`backend/data/memory/preferences.json`**: Reset all user preferences to empty object (`{}`).
+* **`backend/data/memory/summaries.json`**: Reset all conversation/fact summaries to empty list (`{"summaries": []}`).
 

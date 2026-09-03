@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Menu, Tray, shell, nativeImage, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, Tray, shell, nativeImage, globalShortcut, session, desktopCapturer } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const Store = require('electron-store');
@@ -214,6 +214,31 @@ if (!gotTheLock) {
 
   // App Lifecycle Hook
   app.whenReady().then(() => {
+    // Configure screen sharing / display media request handler for getDisplayMedia()
+    session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
+      try {
+        const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
+        if (sources && sources.length > 0) {
+          // Prefer entire display screen over individual windows
+          const screenSource = sources.find(s => s.id.startsWith('screen:')) || sources[0];
+          callback({ video: screenSource });
+        } else {
+          callback({ video: null });
+        }
+      } catch (err) {
+        console.error('Error in setDisplayMediaRequestHandler:', err);
+        callback({ video: null });
+      }
+    });
+
+    // Automatically grant media & display capture permissions for renderer
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+      if (['media', 'display-capture', 'notifications'].includes(permission)) {
+        return callback(true);
+      }
+      callback(true);
+    });
+
     // Register global quit shortcut Ctrl+Shift+Q
     globalShortcut.register('CommandOrControl+Shift+Q', () => {
       shutdownApp();
@@ -325,5 +350,19 @@ ipcMain.on('log-renderer', (event, level, message) => {
     fs.appendFileSync(logFilePath, logMsg + '\n');
   } catch (err) {
     console.error('Failed to write renderer log to app.log:', err);
+  }
+});
+
+// Expose desktop screen capture sources to renderer
+ipcMain.handle('get-desktop-sources', async () => {
+  try {
+    const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
+    return sources.map(s => ({
+      id: s.id,
+      name: s.name
+    }));
+  } catch (err) {
+    console.error('Failed to get desktop sources:', err);
+    return [];
   }
 });

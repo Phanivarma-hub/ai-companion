@@ -44,7 +44,10 @@ class ConfigManager:
                 "developer_mode": False,
                 "research_enabled": True,
                 "theme": "dark",
-                "active_personality": "meiko"
+                "active_personality": "meiko",
+                "proactive_enabled": True,
+                "proactive_idle_minutes": 45,
+                "proactive_cooldown_minutes": 60
             }
 
     def _determine_config_dir(self):

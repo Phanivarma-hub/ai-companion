@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setLaunchOnStartup: (value) => ipcRenderer.send('set-launch-on-startup', value),
   getLaunchOnStartup: () => ipcRenderer.invoke('get-launch-on-startup'),
   migrateLocalStorage: (data) => ipcRenderer.invoke('migrate-local-storage', data),
-  logRenderer: (level, message) => ipcRenderer.send('log-renderer', level, message)
+  logRenderer: (level, message) => ipcRenderer.send('log-renderer', level, message),
+  getDesktopSources: () => ipcRenderer.invoke('get-desktop-sources')
 });

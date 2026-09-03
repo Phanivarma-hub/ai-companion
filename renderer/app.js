@@ -83,6 +83,15 @@ const btnSettings     = document.getElementById('settings-btn');
 const btnCloseSettings = document.getElementById('close-settings-btn');
 const btnSaveSettings = document.getElementById('save-settings-btn');
 const btnClearLogs    = document.getElementById('clear-logs-btn');
+const btnWebcam       = document.getElementById('webcam-btn');
+const btnScreenShare  = document.getElementById('screenshare-btn');
+const visionPip       = document.getElementById('vision-pip');
+const visionPipTitle  = document.getElementById('vision-pip-title');
+const visionPipVideo  = document.getElementById('vision-pip-video');
+const btnVisionPipClose = document.getElementById('vision-pip-close');
+const visionBadge     = document.getElementById('vision-status-badge');
+const visionBadgeText = document.getElementById('vision-status-label');
+const visionActivityDot = document.getElementById('vision-activity-dot');
 
 const inputApiKey     = document.getElementById('settings-api-key');
 const inputSerperKey   = document.getElementById('settings-serper-key');
@@ -261,10 +270,21 @@ async function initApp() {
         setTimeout(() => micDot.classList.remove('flash'), 85);
       }
     },
+    onVideoSentDot: () => {
+      if (visionActivityDot) {
+        visionActivityDot.classList.add('flash');
+        setTimeout(() => visionActivityDot.classList.remove('flash'), 120);
+      }
+    },
+    onVisionModeChange: (mode) => {
+      updateVisionUI(mode);
+    },
     onSessionStarted: () => {
       btnSessionText.innerText = 'Stop Session';
       btnSession.classList.add('active');
       btnMute.disabled = false;
+      if (btnWebcam) btnWebcam.disabled = false;
+      if (btnScreenShare) btnScreenShare.disabled = false;
       btnSession.disabled = false;
       logToConsole('Session started — Meiko is ready! 🌸', 'system');
       inputBox.enable();
@@ -276,12 +296,15 @@ async function initApp() {
       btnSessionText.innerText = 'Start Session';
       btnSession.classList.remove('active');
       btnMute.disabled = true;
+      if (btnWebcam) btnWebcam.disabled = true;
+      if (btnScreenShare) btnScreenShare.disabled = true;
       btnSession.disabled = false;
       logToConsole('Session ended.', 'system');
       inputBox.disable();
 
       const micBadge = document.getElementById('mic-status-badge');
       if (micBadge) micBadge.style.display = 'none';
+      updateVisionUI('off');
       if (chatManager.isMuted) toggleMute();
     },
     onSessionError: (errorMsg) => {
@@ -316,6 +339,37 @@ async function initApp() {
   const chatMicBtn = document.getElementById('chat-mic-btn');
   if (chatMicBtn) {
     chatMicBtn.addEventListener('click', toggleMute);
+  }
+
+  // Vision Toggle Listeners
+  if (btnWebcam) {
+    btnWebcam.addEventListener('click', async () => {
+      if (!chatManager || !chatManager.isSessionActive) return;
+      try {
+        await chatManager.toggleVision('webcam');
+      } catch (err) {
+        logToConsole(`Webcam error: ${err.message}`, 'system');
+      }
+    });
+  }
+
+  if (btnScreenShare) {
+    btnScreenShare.addEventListener('click', async () => {
+      if (!chatManager || !chatManager.isSessionActive) return;
+      try {
+        await chatManager.toggleVision('screen');
+      } catch (err) {
+        logToConsole(`Screen share error: ${err.message}`, 'system');
+      }
+    });
+  }
+
+  if (btnVisionPipClose) {
+    btnVisionPipClose.addEventListener('click', () => {
+      if (chatManager && chatManager.visionCapture) {
+        chatManager.visionCapture.stop();
+      }
+    });
   }
 
   btnSettings.addEventListener('click', openSettings);
@@ -1136,6 +1190,86 @@ function toggleMute() {
     if (inputIconMuted) inputIconMuted.classList.add('hidden');
 
     logToConsole('Microphone unmuted.', 'system');
+  }
+}
+
+// ─── Vision State Manager ───────────────────────────────────────────────────
+function updateVisionUI(mode) {
+  if (mode === 'webcam') {
+    if (btnWebcam) {
+      btnWebcam.classList.add('active');
+      btnWebcam.title = 'Turn Off Webcam';
+    }
+    if (btnScreenShare) {
+      btnScreenShare.classList.remove('active', 'active-screen');
+      btnScreenShare.title = 'Toggle Screen Share';
+    }
+    if (visionBadge) {
+      visionBadge.style.display = 'flex';
+      if (visionBadgeText) visionBadgeText.innerText = 'Webcam Streaming';
+      visionBadge.style.color = 'var(--accent-cyan)';
+      visionBadge.style.borderColor = 'rgba(0, 245, 255, 0.3)';
+      if (visionActivityDot) visionActivityDot.style.background = 'var(--accent-cyan)';
+    }
+    if (visionPip) {
+      visionPip.classList.remove('hidden', 'screen-mode');
+      if (visionPipTitle) visionPipTitle.innerText = '📷 Webcam Feed';
+      if (visionPipVideo && chatManager && chatManager.visionCapture) {
+        visionPipVideo.srcObject = chatManager.visionCapture.mediaStream;
+      }
+    }
+    if (statusIndicator) {
+      statusIndicator.updateStatus('vision_webcam');
+    }
+    logToConsole('📷 Webcam input enabled. Meiko can now see you!', 'system');
+  } else if (mode === 'screen') {
+    if (btnWebcam) {
+      btnWebcam.classList.remove('active');
+      btnWebcam.title = 'Toggle Webcam';
+    }
+    if (btnScreenShare) {
+      btnScreenShare.classList.add('active-screen');
+      btnScreenShare.title = 'Stop Screen Share';
+    }
+    if (visionBadge) {
+      visionBadge.style.display = 'flex';
+      if (visionBadgeText) visionBadgeText.innerText = 'Screen Sharing';
+      visionBadge.style.color = '#e085ff';
+      visionBadge.style.borderColor = 'rgba(171, 71, 188, 0.4)';
+      if (visionActivityDot) visionActivityDot.style.background = '#e085ff';
+    }
+    if (visionPip) {
+      visionPip.classList.remove('hidden');
+      visionPip.classList.add('screen-mode');
+      if (visionPipTitle) visionPipTitle.innerText = '🖥️ Screen Feed';
+      if (visionPipVideo && chatManager && chatManager.visionCapture) {
+        visionPipVideo.srcObject = chatManager.visionCapture.mediaStream;
+      }
+    }
+    if (statusIndicator) {
+      statusIndicator.updateStatus('vision_screen');
+    }
+    logToConsole('🖥️ Screen share enabled. Meiko can now see your screen!', 'system');
+  } else {
+    if (btnWebcam) {
+      btnWebcam.classList.remove('active');
+      btnWebcam.title = 'Toggle Webcam';
+    }
+    if (btnScreenShare) {
+      btnScreenShare.classList.remove('active', 'active-screen');
+      btnScreenShare.title = 'Toggle Screen Share';
+    }
+    if (visionBadge) {
+      visionBadge.style.display = 'none';
+    }
+    if (visionPip) {
+      visionPip.classList.add('hidden');
+      if (visionPipVideo) visionPipVideo.srcObject = null;
+    }
+    if (chatManager && chatManager.isSessionActive && statusIndicator) {
+      statusIndicator.updateStatus(chatManager.isMuted ? 'muted' : 'listening');
+    }
+    logToConsole('Vision input stopped.', 'system');
   }
 }
 

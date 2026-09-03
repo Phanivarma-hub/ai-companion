@@ -19,6 +19,14 @@ from config import config_manager
 import personality.personality_manager as pm
 from notes.note_manager import list_all_notes, read_note_content, save_markdown_note, update_markdown_note, delete_markdown_note
 from notes.reminder_manager import list_reminders, add_reminder, delete_reminder, complete_reminder
+from proactive.proactive_engine import proactive_engine
+from proactive.proactive_schemas import (
+    ProactiveStatusResponse,
+    ProactiveTouchRequest,
+    ProactiveCheckResponse,
+    ProactiveFeedbackRequest,
+    ProactiveSettingsUpdateRequest
+)
 
 # Ensure the workspace and logs directory are created on startup
 os.makedirs(SAFE_ROOT, exist_ok=True)
@@ -30,6 +38,15 @@ app = FastAPI(
     version="1.0.0",
     description="Local secure FastAPI server for sandboxed OS actions."
 )
+
+@app.on_event("startup")
+async def startup_event():
+    proactive_engine.start()
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    proactive_engine.stop()
+
 
 # 3. CORS Configuration
 # Restricting to local development ports and Electron file:// context
@@ -117,6 +134,9 @@ class SettingsUpdateRequest(BaseModel):
     research_enabled: Optional[bool] = None
     theme: Optional[str] = None
     active_personality: Optional[str] = None
+    proactive_enabled: Optional[bool] = None
+    proactive_idle_minutes: Optional[int] = None
+    proactive_cooldown_minutes: Optional[int] = None
 
 class TestKeyRequest(BaseModel):
     provider: str
@@ -178,6 +198,9 @@ async def get_settings():
         "research_enabled": config_manager.get("research_enabled"),
         "theme": config_manager.get("theme") or "dark",
         "active_personality": config_manager.get("active_personality") or "meiko",
+        "proactive_enabled": proactive_engine.is_enabled(),
+        "proactive_idle_minutes": config_manager.get("proactive_idle_minutes") or 45,
+        "proactive_cooldown_minutes": config_manager.get("proactive_cooldown_minutes") or 60,
         "gemini_configured": bool(config_manager.get("gemini_api_key")),
         "serper_configured": bool(config_manager.get("serper_api_key")),
         "google_oauth_configured": bool(config_manager.get("google_client_id") and config_manager.get("google_client_secret"))
@@ -274,6 +297,7 @@ async def execute_tool(req: ToolRequest):
         raise HTTPException(status_code=400, detail="Field 'tool' (tool name) is required.")
 
     # Dispatch to the dispatcher
+    proactive_engine.touch("tool_execution")
     response = dispatch_tool(req.tool, req.args)
     return response
 
@@ -293,6 +317,7 @@ async def process_message_endpoint(req: MessageProcessRequest):
     Processes finalized message for automatic memory classification.
     """
     try:
+        proactive_engine.touch("user_message")
         return process_incoming_message_for_memory(req.message)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to process message for memory: {str(e)}")
@@ -442,7 +467,56 @@ async def complete_reminder_endpoint(req: ReminderDeleteRequest):
         raise HTTPException(status_code=404, detail=res["message"])
     return res
 
-# 6. OAuth Authentication Endpoints
+# 6. Proactive Behavior Endpoints
+@app.get("/proactive/status", response_model=ProactiveStatusResponse)
+async def get_proactive_status():
+    """Returns the current real-time state of the proactive behavior engine."""
+    return proactive_engine.get_status()
+
+@app.post("/proactive/touch")
+async def proactive_touch(req: ProactiveTouchRequest = ProactiveTouchRequest()):
+    """Records user interaction (typing, speaking, clicking) to reset idle counter."""
+    proactive_engine.touch(activity_type=req.activity_type or "user_input")
+    return {"success": True, "idle_seconds": proactive_engine.get_idle_seconds()}
+
+@app.get("/proactive/check")
+async def check_proactive_opportunity(force: bool = False):
+    """
+    Checks if an unprompted proactive initiation (inactivity or memory) is ready.
+    If force=True, evaluates immediately regardless of idle time.
+    """
+    candidate = proactive_engine.check_for_candidate(force=force)
+    return {
+        "ready": candidate is not None,
+        "candidate": candidate.dict() if candidate else None
+    }
+
+@app.post("/proactive/feedback")
+async def proactive_feedback(req: ProactiveFeedbackRequest):
+    """
+    Records user reaction to a proactive nudge:
+    - 'accepted': User clicked to listen to Meiko speak
+    - 'dismissed': User swiped/closed nudge
+    - 'snoozed': User asked to remind later (15 mins)
+    """
+    result = proactive_engine.handle_feedback(req.candidate_id, req.action)
+    return result
+
+@app.post("/proactive/settings")
+async def update_proactive_settings(req: ProactiveSettingsUpdateRequest):
+    """Updates proactive behavior configuration."""
+    if req.proactive_enabled is not None:
+        config_manager.set("proactive_enabled", req.proactive_enabled)
+    if req.proactive_idle_minutes is not None:
+        config_manager.set("proactive_idle_minutes", max(1, req.proactive_idle_minutes))
+    if req.proactive_cooldown_minutes is not None:
+        config_manager.set("proactive_cooldown_minutes", max(1, req.proactive_cooldown_minutes))
+    success = config_manager.save()
+    if not success:
+        raise HTTPException(status_code=500, detail="Failed to save proactive settings.")
+    return {"success": True, "status": proactive_engine.get_status()}
+
+# 7. OAuth Authentication Endpoints
 @app.get("/auth/status")
 async def auth_status():
     """Returns the Google connection state and user email."""
