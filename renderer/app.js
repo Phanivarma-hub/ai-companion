@@ -220,8 +220,13 @@ async function initApp() {
   // Setup Orb state machine mappings
   const orbController = {
     updateState(state) {
-      orbCore.className = 'orb-core';
+      if (orbCore) orbCore.className = 'orb-core';
       document.body.className = state;
+
+      // Forward session state to React VoicePoweredOrb
+      if (window.ReactOrbController && typeof window.ReactOrbController.setState === 'function') {
+        window.ReactOrbController.setState(state);
+      }
 
       // Update badge
       if (state === 'idle' || state === 'listening' || state === 'muted' || state === 'transcribing' || state === 'thinking' || state === 'speaking' || state === 'executing' || 
@@ -236,38 +241,50 @@ async function initApp() {
         badgeStatusText.innerText = 'Disconnected';
       }
 
-      switch (state) {
-        case 'listening':
-        case 'muted':
-          orbCore.classList.add('idle');
-          break;
-        case 'connecting':
-          orbCore.classList.add('connecting');
-          break;
-        case 'transcribing':
-        case 'thinking':
-          orbCore.classList.add('thinking');
-          break;
-        case 'speaking':
-          orbCore.classList.add('speaking');
-          break;
+      if (orbCore) {
+        switch (state) {
+          case 'listening':
+          case 'muted':
+            orbCore.classList.add('idle');
+            break;
+          case 'connecting':
+            orbCore.classList.add('connecting');
+            break;
+          case 'transcribing':
+          case 'thinking':
+            orbCore.classList.add('thinking');
+            break;
+          case 'speaking':
+            orbCore.classList.add('speaking');
+            break;
+        }
       }
     },
     adjustMicAmplitude(amplitude) {
-      if (document.body.className === 'listening' && amplitude > 0.01) {
-        const scale = 1 + amplitude * 1.5;
-        orbCore.style.transform = `scale(${scale})`;
-        orbGlow.style.transform = `scale(${scale * 1.1})`;
-      } else {
-        orbCore.style.transform = '';
-        orbGlow.style.transform = '';
+      if (window.ReactOrbController && typeof window.ReactOrbController.setVoiceLevel === 'function') {
+        window.ReactOrbController.setVoiceLevel(amplitude);
+      }
+      if (orbCore && orbGlow) {
+        if (document.body.className === 'listening' && amplitude > 0.01) {
+          const scale = 1 + amplitude * 1.5;
+          orbCore.style.transform = `scale(${scale})`;
+          orbGlow.style.transform = `scale(${scale * 1.1})`;
+        } else {
+          orbCore.style.transform = '';
+          orbGlow.style.transform = '';
+        }
       }
     },
     adjustPlaybackVolume(rms) {
-      if (document.body.className === 'speaking') {
-        const scale = 1 + rms * 1.8;
-        orbCore.style.transform = `scale(${scale})`;
-        orbGlow.style.transform = `scale(${scale * 1.2})`;
+      if (window.ReactOrbController && typeof window.ReactOrbController.setVoiceLevel === 'function') {
+        window.ReactOrbController.setVoiceLevel(rms);
+      }
+      if (orbCore && orbGlow) {
+        if (document.body.className === 'speaking') {
+          const scale = 1 + rms * 1.8;
+          orbCore.style.transform = `scale(${scale})`;
+          orbGlow.style.transform = `scale(${scale * 1.2})`;
+        }
       }
     }
   };

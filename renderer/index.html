@@ -83,14 +83,9 @@
     <!-- Main Content Area -->
     <main class="app-main">
       <!-- Orb Section -->
-      <div class="orb-workspace">
-        <div class="orb-container" id="orb-trigger">
-          <div class="orb-outer-glow" id="orb-glow"></div>
-          <div class="orb-core" id="orb-core">
-            <div class="orb-inner-wave"></div>
-          </div>
-        </div>
-        <div class="companion-status" id="companion-status-text">Click "Start Session" to begin</div>
+      <div class="orb-workspace" style="padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+        <div id="orb-mount-root" style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;"></div>
+        <div class="companion-status" id="companion-status-text" style="display: none;">Click "Start Session" to begin</div>
       </div>
 
       <!-- Live Transcripts and Unified Conversation Panel -->
@@ -556,6 +551,8 @@
     </div>
   </div>
 
+  <!-- VoicePoweredOrb React Bundle -->
+  <script src="dist/orb-bundle.js"></script>
   <!-- Bootstrapping with main Javascript file -->
   <script type="module" src="app.js"></script>
 </body>
