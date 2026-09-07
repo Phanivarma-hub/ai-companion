@@ -4,6 +4,12 @@ import urllib.request
 import urllib.error
 from typing import Dict, Any, Optional
 
+FALLBACK_MODELS = [
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash",
+]
+
 def call_gemini_api(prompt: str, system_instruction: str = None, response_schema: dict = None) -> str:
     from config import config_manager
     api_key = config_manager.get("gemini_api_key")
@@ -13,13 +19,8 @@ def call_gemini_api(prompt: str, system_instruction: str = None, response_schema
     # Clean up the API key (trim whitespaces/quotes)
     api_key = api_key.strip().strip('"').strip("'")
     
-    # Clean model endpoint
-    model = "gemini-2.5-flash"
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-    
     # Log url with masked key for debugging
     masked_key = api_key[:6] + "..." + api_key[-4:] if len(api_key) > 10 else "invalid_key"
-    print(f"[*] Calling Gemini REST API endpoint: https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={masked_key}")
 
     contents = {
         "contents": [
@@ -45,32 +46,47 @@ def call_gemini_api(prompt: str, system_instruction: str = None, response_schema
         }
         
     headers = {"Content-Type": "application/json"}
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(contents).encode("utf-8"),
-        headers=headers,
-        method="POST"
-    )
+    payload = json.dumps(contents).encode("utf-8")
     
-    try:
-        with urllib.request.urlopen(req, timeout=15) as response:
-            res = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as he:
-        try:
-            err_body = he.read().decode("utf-8")
-        except Exception:
-            err_body = "(could not read response body)"
-        print(f"[!] Gemini REST API call failed with HTTP Error {he.code}: {he.reason}. Response body: {err_body}")
-        raise ValueError(f"Gemini API returned HTTP Error {he.code}: {he.reason}. Body: {err_body}")
-    except Exception as e:
-        print(f"[!] Gemini REST API call failed with unexpected error: {str(e)}")
-        raise
+    last_error = None
+    for model in FALLBACK_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        print(f"[*] Calling Gemini REST API endpoint: https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={masked_key}")
         
-    try:
-        text = res["candidates"][0]["content"]["parts"][0]["text"]
-        return text
-    except (KeyError, IndexError) as e:
-        raise ValueError(f"Failed to parse Gemini API response: {str(e)}. Response: {res}")
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers=headers,
+            method="POST"
+        )
+        
+        try:
+            with urllib.request.urlopen(req, timeout=30) as response:
+                res = json.loads(response.read().decode("utf-8"))
+            text = res["candidates"][0]["content"]["parts"][0]["text"]
+            return text
+        except urllib.error.HTTPError as he:
+            try:
+                err_body = he.read().decode("utf-8")
+            except Exception:
+                err_body = "(could not read response body)"
+            print(f"[!] Gemini REST API call failed for '{model}' with HTTP Error {he.code}: {he.reason}. Response body: {err_body}")
+            last_error = ValueError(f"Gemini API ({model}) returned HTTP Error {he.code}: {he.reason}. Body: {err_body}")
+            
+            # If quota exhausted (429), model not found (404), or service overloaded (500/503), attempt next fallback model
+            if he.code in (429, 404, 500, 503):
+                print(f"[*] Model '{model}' hit status ({he.code}). Falling back to next available model...")
+                continue
+            else:
+                raise last_error
+        except Exception as e:
+            print(f"[!] Gemini REST API call for '{model}' failed with unexpected error: {str(e)}")
+            last_error = e
+            continue
+
+    if last_error:
+        raise last_error
+    raise ValueError("All Gemini fallback models exhausted without response.")
 
 def classify_message_for_memory(message: str) -> Dict[str, Any]:
     """

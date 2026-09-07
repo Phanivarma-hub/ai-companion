@@ -9,7 +9,8 @@
   "developer_mode": false,
   "research_enabled": true,
   "theme": "dark",
-  "active_personality": "meiko",
+  "active_personality": "alfred",
+  "language": "tenglish",
   "proactive_enabled": true,
   "proactive_idle_minutes": 45,
   "proactive_cooldown_minutes": 60

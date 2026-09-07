@@ -2,7 +2,7 @@ export const CONFIG = {
   // Direct Gemini Live API WebSocket endpoint (using v1beta for API Key auth)
   WS_ENDPOINT: 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent',
   DEFAULT_MODEL: 'models/gemini-live-2.5-flash-native-audio',
-  DEFAULT_VOICE: 'Aoede', // Supported: 'Aoede', 'Puck'
+  DEFAULT_VOICE: 'Puck', // Supported: 'Puck', 'Aoede'
   
   // Audio configuration
   AUDIO: {

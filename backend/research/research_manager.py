@@ -96,7 +96,7 @@ def summarize_website_workflow(url: str) -> Dict[str, Any]:
         
         # Build standard spoken summary for Gemini Live
         spoken_prompt = f"Provide a brief 1-sentence conversational summary of this webpage summary:\n{summary}"
-        spoken_summary = call_gemini_api(spoken_prompt, "You are Meiko, a helpful voice companion.")
+        spoken_summary = call_gemini_api(spoken_prompt, "You are Alfred, a helpful AI butler voice companion.")
 
         set_status("idle")
         return {
@@ -198,10 +198,10 @@ def research_topic_workflow(topic: str, sources: int = 10) -> Dict[str, Any]:
     set_status("🧠 Generating Report...")
     try:
         report_result = report_generator.generate_report(topic, scraped_content)
-        report_result["success"] = True
         
-        # Save to cache
-        cache_manager.save_cached_research(topic, report_result)
+        # Save to cache only if report generation actually succeeded
+        if report_result.get("success", False) and "Unable to generate report" not in report_result.get("report_markdown", ""):
+            cache_manager.save_cached_research(topic, report_result)
         
         set_status("idle")
         return report_result

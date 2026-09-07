@@ -36,7 +36,7 @@ def scan_memories_for_opportunity(history_titles: list = None) -> Optional[Dict[
         return None
 
     active_p = get_active_personality()
-    persona_name = active_p.get("name", "Meiko")
+    persona_name = active_p.get("name", "Alfred")
     persona_rules = active_p.get("rules", "")
 
     current_time = get_current_time_str()

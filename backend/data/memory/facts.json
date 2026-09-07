@@ -1,3 +1,18 @@
 {
-  "facts": []
+  "facts": [
+    {
+      "category": "demo",
+      "key": "expo_presentation",
+      "value": "Presented Alfred AI at the project expo",
+      "importance": 5,
+      "timestamp": "2026-09-06 11:50:22"
+    },
+    {
+      "category": "preference",
+      "key": "assistant_style",
+      "value": "like Jarvis",
+      "importance": 7,
+      "timestamp": "2026-09-06 11:53:21"
+    }
+  ]
 }

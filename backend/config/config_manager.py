@@ -44,7 +44,8 @@ class ConfigManager:
                 "developer_mode": False,
                 "research_enabled": True,
                 "theme": "dark",
-                "active_personality": "meiko",
+                "active_personality": "alfred",
+                "language": "tenglish",
                 "proactive_enabled": True,
                 "proactive_idle_minutes": 45,
                 "proactive_cooldown_minutes": 60

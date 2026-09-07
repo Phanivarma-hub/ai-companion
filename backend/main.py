@@ -27,6 +27,7 @@ from proactive.proactive_schemas import (
     ProactiveFeedbackRequest,
     ProactiveSettingsUpdateRequest
 )
+from presentation.presentation_engine import presentation_engine
 
 # Ensure the workspace and logs directory are created on startup
 os.makedirs(SAFE_ROOT, exist_ok=True)
@@ -134,9 +135,13 @@ class SettingsUpdateRequest(BaseModel):
     research_enabled: Optional[bool] = None
     theme: Optional[str] = None
     active_personality: Optional[str] = None
+    language: Optional[str] = None
     proactive_enabled: Optional[bool] = None
     proactive_idle_minutes: Optional[int] = None
     proactive_cooldown_minutes: Optional[int] = None
+
+class SetLanguageRequest(BaseModel):
+    language: str
 
 class TestKeyRequest(BaseModel):
     provider: str
@@ -197,7 +202,8 @@ async def get_settings():
         "developer_mode": config_manager.get("developer_mode"),
         "research_enabled": config_manager.get("research_enabled"),
         "theme": config_manager.get("theme") or "dark",
-        "active_personality": config_manager.get("active_personality") or "meiko",
+        "active_personality": "alfred",
+        "language": config_manager.get("language") or "tenglish",
         "proactive_enabled": proactive_engine.is_enabled(),
         "proactive_idle_minutes": config_manager.get("proactive_idle_minutes") or 45,
         "proactive_cooldown_minutes": config_manager.get("proactive_cooldown_minutes") or 60,
@@ -232,6 +238,16 @@ async def update_settings(req: SettingsUpdateRequest):
     if not success:
         raise HTTPException(status_code=500, detail="Failed to save settings atomically.")
     return {"success": True}
+
+@app.post("/settings/language")
+async def set_language(req: SetLanguageRequest):
+    """
+    Switches active language ('tenglish' or 'english').
+    """
+    success, err = pm.set_active_language(req.language)
+    if not success:
+        raise HTTPException(status_code=400, detail=err)
+    return {"success": True, "language": req.language}
 
 @app.post("/settings/test")
 async def test_settings_connection(req: TestKeyRequest):
@@ -345,51 +361,34 @@ async def get_active_personality():
 @app.post("/personalities/active")
 async def set_active_personality(req: SetActivePersonalityRequest):
     """
-    Sets active personality.
+    Sets active personality (locked to Alfred).
     """
-    success, err = pm.set_active_personality(req.id)
-    if not success:
-        raise HTTPException(status_code=400, detail=err)
-    return {"success": True}
+    pm.set_active_personality("alfred")
+    return {"success": True, "active_personality": "alfred"}
 
 @app.post("/personalities/create")
 async def create_personality(req: PersonalityCreateUpdateRequest):
-    """
-    Creates custom personality.
-    """
-    success, err = pm.create_personality(req.dict())
-    if not success:
-        raise HTTPException(status_code=400, detail=err)
-    return {"success": True}
+    """Deprecated: Custom personalities are retired."""
+    raise HTTPException(status_code=400, detail="Custom personalities have been retired. Alfred is the sole companion.")
 
 @app.post("/personalities/update")
 async def update_personality(req: PersonalityCreateUpdateRequest):
-    """
-    Updates custom personality.
-    """
-    success, err = pm.update_personality(req.id, req.dict())
-    if not success:
-        raise HTTPException(status_code=400, detail=err)
-    return {"success": True}
+    """Deprecated: Custom personalities are retired."""
+    raise HTTPException(status_code=400, detail="Custom personalities have been retired. Alfred is the sole companion.")
 
 @app.post("/personalities/delete")
 async def delete_personality(req: SetActivePersonalityRequest):
-    """
-    Deletes custom personality.
-    """
-    success, err = pm.delete_personality(req.id)
-    if not success:
-        raise HTTPException(status_code=400, detail=err)
-    return {"success": True}
+    """Deprecated: Custom personalities are retired."""
+    raise HTTPException(status_code=400, detail="Custom personalities have been retired. Alfred is the sole companion.")
 
 @app.get("/personalities/active/prompt")
-async def get_active_prompt():
+async def get_active_prompt(language: Optional[str] = None):
     """
-    Returns the dynamically compiled prompt instructions (System Prompt + Rules + User Memory).
+    Returns the dynamically compiled prompt instructions (System Prompt + Rules + User Memory + Language Directive).
     """
     try:
-        prompt_str = pm.build_active_prompt()
-        return {"prompt": prompt_str}
+        prompt_str = pm.build_active_prompt(override_lang=language)
+        return {"prompt": prompt_str, "language": language or pm.get_active_language()}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -516,7 +515,67 @@ async def update_proactive_settings(req: ProactiveSettingsUpdateRequest):
         raise HTTPException(status_code=500, detail="Failed to save proactive settings.")
     return {"success": True, "status": proactive_engine.get_status()}
 
-# 7. OAuth Authentication Endpoints
+# ─────────────────────────────────────────────────
+# 7. Presentation Mode Endpoints
+# ─────────────────────────────────────────────────
+
+class PresentationJumpRequest(BaseModel):
+    step_index: int
+
+@app.post("/presentation/start")
+async def presentation_start():
+    """Activates presentation mode, loading the default demo script."""
+    result = presentation_engine.start()
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("error", "Failed to start presentation"))
+    return result
+
+@app.post("/presentation/stop")
+async def presentation_stop():
+    """Deactivates presentation mode and restores normal operation."""
+    result = presentation_engine.stop()
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("error", "Failed to stop presentation"))
+    return result
+
+@app.get("/presentation/status")
+async def presentation_status():
+    """Returns the current presentation state for frontend polling."""
+    return presentation_engine.get_status()
+
+@app.post("/presentation/next")
+async def presentation_next():
+    """Advances to the next demo step."""
+    result = presentation_engine.next_step()
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("error", "Cannot advance step"))
+    return result
+
+@app.post("/presentation/prev")
+async def presentation_prev():
+    """Goes back to the previous demo step."""
+    result = presentation_engine.prev_step()
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("error", "Cannot go back"))
+    return result
+
+@app.post("/presentation/jump")
+async def presentation_jump(req: PresentationJumpRequest):
+    """Jumps to a specific demo step by index."""
+    result = presentation_engine.jump_to(req.step_index)
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("error", "Invalid step"))
+    return result
+
+@app.post("/presentation/qa")
+async def presentation_qa_toggle():
+    """Toggles Q&A mode on/off during a presentation."""
+    result = presentation_engine.toggle_qa()
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("error", "Cannot toggle Q&A"))
+    return result
+
+# 8. OAuth Authentication Endpoints
 @app.get("/auth/status")
 async def auth_status():
     """Returns the Google connection state and user email."""
@@ -618,8 +677,8 @@ SUCCESS_HTML = """
   <div class="card">
     <div class="icon">✓</div>
     <h1>Google Account Connected</h1>
-    <p>Your Gmail account has been linked successfully.<br>You can now close this window and return to Meiko.</p>
-    <a href="#" class="btn" onclick="window.close()">Return To Meiko</a>
+    <p>Your Gmail account has been linked successfully.<br>You can now close this window and return to Alfred.</p>
+    <a href="#" class="btn" onclick="window.close()">Return To Alfred</a>
   </div>
 </body>
 </html>

@@ -41,13 +41,20 @@ def get_cached_research(topic: str) -> Optional[Dict[str, Any]]:
     if entry:
         timestamp = entry.get("timestamp", 0)
         if time.time() - timestamp < RESEARCH_CACHE_DURATION:
-            return entry.get("result")
+            res = entry.get("result")
+            if res and isinstance(res, dict):
+                # Guard against error reports in cache
+                if "Unable to generate report" in res.get("report_markdown", "") or not res.get("success", True):
+                    return None
+            return res
     return None
 
 def save_cached_research(topic: str, result: Dict[str, Any]):
     """
     Saves a research topic's result to research_cache.json.
     """
+    if not result or not result.get("success", False) or "Unable to generate report" in result.get("report_markdown", ""):
+        return
     cache = _read_cache(RESEARCH_CACHE_FILE)
     cache[topic.strip().lower()] = {
         "timestamp": time.time(),

@@ -52,6 +52,13 @@
         <span class="logo-text">MEIKO</span>
       </div>
       <div class="header-status-group" style="display: flex; gap: 10px; align-items: center;">
+        <!-- Language Switcher Pill -->
+        <div class="lang-toggle-pill" id="header-lang-toggle" title="Switch Language (Tenglish / English)">
+          <span class="lang-pill-icon">🌐</span>
+          <button type="button" class="lang-pill-btn active" id="lang-btn-tenglish" data-lang="tenglish">TENGLISH</button>
+          <span class="lang-pill-sep">/</span>
+          <button type="button" class="lang-pill-btn" id="lang-btn-english" data-lang="english">ENG</button>
+        </div>
         <div class="status-badge" id="mic-status-badge" style="display: none; background: rgba(0, 245, 255, 0.1); color: var(--accent-cyan); border-color: rgba(0, 245, 255, 0.2);">
           <span class="status-dot" id="mic-activity-dot" style="background: var(--accent-cyan); transition: all 0.05s ease;"></span>
           <span class="status-label">Mic Streaming</span>
@@ -190,6 +197,15 @@
         </svg>
       </button>
 
+      <button class="control-btn presentation-btn" id="presentation-btn" title="Presentation Mode">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+          <path d="M10 9l5 3-5 3V9z"/>
+          <line x1="8" y1="21" x2="16" y2="21"/>
+          <line x1="12" y1="17" x2="12" y2="21"/>
+        </svg>
+      </button>
+
       <button class="control-btn mute-btn" id="mute-btn" disabled title="Mute Microphone">
         <svg id="mic-icon-unmuted" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
         <svg id="mic-icon-muted" class="hidden" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v1.7a7 7 0 0 0 12 5.06"/><path d="M9.19 3.54A3 3 0 0 1 15 5v3.45"/><path d="M10.38 10.38A3 3 0 0 0 12 12v0a3 3 0 0 0 1.62-.48"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
@@ -242,24 +258,26 @@
           </div>
         </div>
 
-        <!-- Personalities selection -->
-        <div class="settings-divider">Personalities</div>
-        <div class="settings-group">
-          <div class="personalities-list" id="personalities-list">
-            <!-- Rendered dynamically -->
-          </div>
-          <button type="button" class="save-settings-btn" id="create-personality-btn-trigger" style="margin-top: 8px; width: 100%; background: rgba(0, 245, 255, 0.08); border-color: rgba(0, 245, 255, 0.2); color: var(--accent-cyan); display: flex; align-items: center; justify-content: center; gap: 6px;">+ Create Personality</button>
-        </div>
-
-        <!-- Voice & Model Settings -->
-        <div class="settings-divider">Voice & Model</div>
+        <!-- Voice & Language Settings -->
+        <div class="settings-divider">Voice & Language</div>
 
         <div class="settings-group">
           <label for="settings-voice">Voice</label>
           <select id="settings-voice">
+            <option value="Puck" selected>Puck (Expressive Male Butler - Default)</option>
             <option value="Aoede">Aoede (Expressive Female)</option>
-            <option value="Puck">Puck (Expressive Male)</option>
           </select>
+        </div>
+
+        <div class="settings-group">
+          <label for="settings-language">Language Mode</label>
+          <select id="settings-language">
+            <option value="tenglish" selected>Tenglish (Telugu + English - Default)</option>
+            <option value="english">English</option>
+          </select>
+          <div class="settings-hint" style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 4px;">
+            Tenglish follows natural Telugu-English conversational code-switching.
+          </div>
         </div>
 
 
@@ -412,55 +430,7 @@
     </div>
   </div>
 
-  <!-- Create/Edit Personality Modal -->
-  <div class="tool-modal-backdrop" id="personality-modal-backdrop">
-    <div class="tool-modal" id="personality-modal" style="width: 500px; max-width: 95%; max-height: 90vh; overflow-y: auto; text-align: left;">
-      <h2 class="tool-modal-title" id="personality-modal-title" style="margin-bottom: 15px;">Create Personality</h2>
-      
-      <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
-        <input type="hidden" id="personality-form-mode" value="create">
-        <input type="hidden" id="personality-form-id">
-        
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="personality-name" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Name</label>
-          <input type="text" id="personality-name" placeholder="Name (e.g. Cyber Mentor)" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary);">
-        </div>
 
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="personality-description" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Description</label>
-          <input type="text" id="personality-description" placeholder="Brief description (e.g. Advanced security tutor)" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary);">
-        </div>
-
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="personality-voice" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Voice</label>
-          <select id="personality-voice" style="width: 100%; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary); font-family: inherit;">
-            <option value="Aoede">Aoede (Expressive Female)</option>
-            <option value="Puck">Puck (Expressive Male)</option>
-          </select>
-        </div>
-
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="personality-system-prompt" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">System Prompt</label>
-          <textarea id="personality-system-prompt" rows="5" placeholder="Define the character's background, persona, identity..." style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary); font-family: var(--font-sans); resize: vertical;"></textarea>
-        </div>
-
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="personality-rules" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Rules</label>
-          <textarea id="personality-rules" rows="4" placeholder="Define specific behavioral guidelines, speaking rules..." style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary); font-family: var(--font-sans); resize: vertical;"></textarea>
-        </div>
-
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="personality-tags" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Tags (comma separated)</label>
-          <input type="text" id="personality-tags" placeholder="e.g. mentor, productivity, coding" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary);">
-        </div>
-      </div>
-
-      <div class="tool-modal-actions" style="margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px;">
-        <button class="tool-modal-btn cancel" id="personality-modal-cancel" style="padding: 10px 20px;">Cancel</button>
-        <button class="tool-modal-btn confirm" id="personality-modal-save" style="padding: 10px 20px;">Save</button>
-      </div>
-    </div>
-  </div>
 
   <!-- Note Editor Modal -->
   <div class="tool-modal-backdrop" id="note-modal-backdrop">
@@ -512,6 +482,62 @@
       <h2 style="font-family: var(--font-display); font-size: 1.6rem; color: var(--accent-cyan); margin-bottom: 10px; letter-spacing: 1px;">REMINDER!</h2>
       <p id="triggered-reminder-text" style="color: var(--text-primary); font-size: 1.1rem; line-height: 1.6; margin-bottom: 25px; font-weight: 600; padding: 0 10px;"></p>
       <button class="save-settings-btn" id="triggered-reminder-dismiss" style="width: 100%; height: 45px; font-weight: 700; background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-purple) 100%); color: #000; border: none;">Dismiss Reminder</button>
+    </div>
+  </div>
+
+  <!-- Presentation Mode Overlay (Hands-Free Co-Presenter HUD) -->
+  <div class="presentation-overlay hidden" id="presentation-overlay">
+    <div class="presentation-header">
+      <div class="presentation-badge">
+        <span class="presentation-live-dot"></span>
+        <span>CO-PRESENTER LIVE</span>
+      </div>
+      <h3 class="presentation-project-name" id="presentation-project-name">Alfred AI Companion</h3>
+      <p class="presentation-subtitle" id="presentation-subtitle">Listening & co-presenting in real-time</p>
+    </div>
+
+    <div class="copresenter-body">
+      <div class="copresenter-status-card" id="copresenter-status-card">
+        <div class="copresenter-pulse-ring"></div>
+        <div class="copresenter-state-badge" id="copresenter-state-badge">🎙️ Attentive & Listening</div>
+        <p class="copresenter-tip" id="copresenter-tip">Speak naturally. Alfred will chime in with wit and run demos when asked.</p>
+      </div>
+
+      <div class="copresenter-features-showcase" id="copresenter-features">
+        <div class="copres-feature-pill active" id="pill-voice">
+          <span class="pill-dot"></span>
+          <span>Real-time Voice</span>
+        </div>
+        <div class="copres-feature-pill" id="pill-research">
+          <span class="pill-dot"></span>
+          <span>Web Research Engine</span>
+        </div>
+        <div class="copres-feature-pill" id="pill-vision">
+          <span class="pill-dot"></span>
+          <span>Multimodal Vision</span>
+        </div>
+        <div class="copres-feature-pill" id="pill-memory">
+          <span class="pill-dot"></span>
+          <span>Persistent Memory</span>
+        <div class="copres-feature-pill active" id="pill-language">
+          <span class="pill-dot"></span>
+          <span id="pill-lang-text">🌐 Tenglish</span>
+        </div>
+      </div>
+
+      <div class="copresenter-active-demo hidden" id="copresenter-active-demo">
+        <div class="demo-spinner"></div>
+        <span id="demo-status-text">Demonstrating feature...</span>
+      </div>
+    </div>
+
+    <div class="presentation-controls">
+      <button class="pres-ctrl-btn" id="pres-lang-toggle-btn" title="Toggle Presentation Language (Tenglish / English)">
+        🌐 <span id="pres-lang-label">Switch to English</span>
+      </button>
+      <button class="pres-ctrl-btn pres-ctrl-exit" id="pres-exit-btn" title="Exit Co-Presenter Mode">
+        ⏹ Exit Co-Presenter
+      </button>
     </div>
   </div>
 

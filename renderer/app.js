@@ -98,6 +98,11 @@ const inputSerperKey   = document.getElementById('settings-serper-key');
 const inputGoogleClientId = document.getElementById('settings-google-client-id');
 const inputGoogleClientSecret = document.getElementById('settings-google-client-secret');
 const selectVoice     = document.getElementById('settings-voice');
+const selectLanguage  = document.getElementById('settings-language');
+
+// Header Language Switcher
+const btnLangTenglish = document.getElementById('lang-btn-tenglish');
+const btnLangEnglish  = document.getElementById('lang-btn-english');
 
 const checkVoiceEnabled = document.getElementById('settings-voice-enabled');
 const checkResearchEnabled = document.getElementById('settings-research-enabled');
@@ -124,11 +129,31 @@ const modalIcon       = document.getElementById('tool-modal-icon');
 const btnModalConfirm = document.getElementById('tool-modal-confirm');
 const btnModalCancel  = document.getElementById('tool-modal-cancel');
 
+// Presentation Mode Elements
+const btnPresentation       = document.getElementById('presentation-btn');
+const overlayPresentation   = document.getElementById('presentation-overlay');
+const presProjectName       = document.getElementById('presentation-project-name');
+const presSubtitle          = document.getElementById('presentation-subtitle');
+const copresStateBadge      = document.getElementById('copresenter-state-badge');
+const copresActiveDemo      = document.getElementById('copresenter-active-demo');
+const demoStatusText        = document.getElementById('demo-status-text');
+const btnPresExit           = document.getElementById('pres-exit-btn');
+const btnPresLangToggle     = document.getElementById('pres-lang-toggle-btn');
+const presLangLabel         = document.getElementById('pres-lang-label');
+const pillVoice             = document.getElementById('pill-voice');
+const pillResearch          = document.getElementById('pill-research');
+const pillVision            = document.getElementById('pill-vision');
+const pillMemory            = document.getElementById('pill-memory');
+const pillLanguage          = document.getElementById('pill-language');
+const pillLangText          = document.getElementById('pill-lang-text');
+
 // ─── App Global State & Managers ──────────────────────────────────────────────
 let chatPanel = null;
 let statusIndicator = null;
 let inputBox = null;
 let chatManager = null;
+let isPresentationMode = false;
+let currentLanguage = 'tenglish';
 
 // ─── Initialize Page ──────────────────────────────────────────────────────────
 async function initApp() {
@@ -278,6 +303,13 @@ async function initApp() {
     },
     onVisionModeChange: (mode) => {
       updateVisionUI(mode);
+      if (isPresentationMode && pillVision) {
+        if (mode !== 'off') {
+          pillVision.classList.add('active', 'demonstrating');
+        } else {
+          pillVision.classList.remove('demonstrating');
+        }
+      }
     },
     onSessionStarted: () => {
       btnSessionText.innerText = 'Stop Session';
@@ -286,7 +318,7 @@ async function initApp() {
       if (btnWebcam) btnWebcam.disabled = false;
       if (btnScreenShare) btnScreenShare.disabled = false;
       btnSession.disabled = false;
-      logToConsole('Session started — Meiko is ready! 🌸', 'system');
+      logToConsole('Session started — Alfred is ready!', 'system');
       inputBox.enable();
 
       const micBadge = document.getElementById('mic-status-badge');
@@ -306,12 +338,25 @@ async function initApp() {
       if (micBadge) micBadge.style.display = 'none';
       updateVisionUI('off');
       if (chatManager.isMuted) toggleMute();
+      if (isPresentationMode) {
+        exitPresentationMode();
+      }
     },
     onSessionError: (errorMsg) => {
       logToConsole(`API Error: ${errorMsg}`, 'system');
     },
     onToolActivityLog: (text, type) => {
       return logToConsole(text, type);
+    },
+    onToolStart: (name, args) => {
+      if (isPresentationMode) {
+        handlePresentationToolActivity(name);
+      }
+    },
+    onToolEnd: (name, result) => {
+      if (isPresentationMode) {
+        handlePresentationToolCompleted(name);
+      }
     }
   });
 
@@ -372,27 +417,43 @@ async function initApp() {
     });
   }
 
+  // Co-Presenter Presentation Mode Listeners
+  if (btnPresentation) {
+    btnPresentation.addEventListener('click', togglePresentationMode);
+  }
+  if (btnPresExit) {
+    btnPresExit.addEventListener('click', exitPresentationMode);
+  }
+  window.addEventListener('keydown', (e) => {
+    if (isPresentationMode && e.key === 'Escape') {
+      exitPresentationMode();
+    }
+  });
+
   btnSettings.addEventListener('click', openSettings);
   btnCloseSettings.addEventListener('click', closeSettings);
   overlaySettings.addEventListener('click', closeSettings);
   btnSaveSettings.addEventListener('click', saveSettings);
   
-  // Personalities Modal Trigger Listeners
-  const createPersTrigger = document.getElementById('create-personality-btn-trigger');
-  if (createPersTrigger) {
-    createPersTrigger.addEventListener('click', () => openPersonalityModal('create'));
-  }
-  const persCancelBtn = document.getElementById('personality-modal-cancel');
-  if (persCancelBtn) {
-    persCancelBtn.addEventListener('click', closePersonalityModal);
-  }
-  const persSaveBtn = document.getElementById('personality-modal-save');
-  if (persSaveBtn) {
-    persSaveBtn.addEventListener('click', savePersonality);
-  }
   
   if (btnBannerSettings) {
     btnBannerSettings.addEventListener('click', openSettings);
+  }
+
+  // Language Switcher Listeners
+  if (btnLangTenglish) {
+    btnLangTenglish.addEventListener('click', () => setLanguage('tenglish', true));
+  }
+  if (btnLangEnglish) {
+    btnLangEnglish.addEventListener('click', () => setLanguage('english', true));
+  }
+  if (selectLanguage) {
+    selectLanguage.addEventListener('change', (e) => setLanguage(e.target.value, true));
+  }
+  if (btnPresLangToggle) {
+    btnPresLangToggle.addEventListener('click', () => {
+      setLanguage(currentLanguage === 'tenglish' ? 'english' : 'tenglish', true);
+    });
   }
 
   document.getElementById('toggle-gemini-visibility').addEventListener('click', () => {
@@ -470,6 +531,71 @@ function logToConsole(message, type = 'system') {
   return entry;
 }
 
+// ─── Language Management (Tenglish & English) ──────────────────────────────────
+async function setLanguage(newLang, triggerInjection = true) {
+  newLang = (newLang || 'tenglish').toLowerCase().trim();
+  if (newLang !== 'tenglish' && newLang !== 'english') {
+    newLang = 'tenglish';
+  }
+
+  const previousLanguage = currentLanguage;
+  currentLanguage = newLang;
+
+  // Update Header Segmented Pill Buttons
+  if (btnLangTenglish && btnLangEnglish) {
+    if (newLang === 'tenglish') {
+      btnLangTenglish.classList.add('active');
+      btnLangEnglish.classList.remove('active');
+    } else {
+      btnLangEnglish.classList.add('active');
+      btnLangTenglish.classList.remove('active');
+    }
+  }
+
+  // Update Settings Dropdown
+  if (selectLanguage && selectLanguage.value !== newLang) {
+    selectLanguage.value = newLang;
+  }
+
+  // Update Presentation HUD elements
+  if (presLangLabel) {
+    presLangLabel.innerText = newLang === 'tenglish' ? 'Switch to English' : 'Switch to Tenglish';
+  }
+  if (pillLangText) {
+    pillLangText.innerText = newLang === 'tenglish' ? '🌐 Tenglish' : '🌐 English';
+  }
+
+  // Persist to Backend Settings
+  try {
+    await fetch(`${BACKEND_URL}/settings/language`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ language: newLang })
+    });
+  } catch (err) {
+    console.warn('[!] Failed to persist language to backend:', err);
+  }
+
+  // If session is active and language changed, perform direct conversational injection
+  if (triggerInjection && previousLanguage !== newLang) {
+    const langDisplayName = newLang === 'tenglish' ? 'Tenglish (Telugu + English)' : 'English';
+    logToConsole(`Language switched to ${langDisplayName}.`, 'system');
+
+    if (chatManager && chatManager.isSessionActive) {
+      if (isPresentationMode) {
+        if (newLang === 'tenglish') {
+          chatManager.sendPresentationCue('[System Directive: Immediately switch presentation language to TENGLISH. All remarks, judge greetings, and demos must be in natural Tenglish using Romanized script. Absolute rule: Even if Phani, judges, or audience speak in 100% English, you MUST reply strictly in Tenglish. Never speak pure English.]');
+        } else {
+          chatManager.sendPresentationCue('[System Directive: Immediately switch presentation language to ENGLISH. All co-presenter remarks, judge greetings, and demos must be in standard English.]');
+        }
+      } else {
+        chatManager.sendLanguageSwitchDirective(newLang);
+      }
+      logToConsole(`Direct instruction sent to active session: Speak in ${langDisplayName}.`, 'system');
+    }
+  }
+}
+
 // ─── Settings Panel ───────────────────────────────────────────────────────────
 function openSettings() {
   sidebarSettings.classList.add('open');
@@ -506,9 +632,12 @@ async function loadBackendSettings() {
     checkResearchEnabled.checked = data.research_enabled !== false;
     checkDeveloperMode.checked = !!data.developer_mode;
 
-    // Load active personality and personalities list
-    selectedPersonalityId = data.active_personality || 'meiko';
-    await loadPersonalities();
+    // Populate language setting
+    currentLanguage = data.language || 'tenglish';
+    await setLanguage(currentLanguage, false);
+
+    // Alfred is the permanent companion
+    selectedPersonalityId = 'alfred';
 
     // Toggle Developer HUD
     toggleDeveloperHud(data.developer_mode);
@@ -568,7 +697,8 @@ async function saveSettings() {
     voice_enabled: checkVoiceEnabled.checked,
     research_enabled: checkResearchEnabled.checked,
     developer_mode: checkDeveloperMode.checked,
-    active_personality: selectedPersonalityId
+    active_personality: selectedPersonalityId,
+    language: selectLanguage ? selectLanguage.value : currentLanguage
   };
 
   try {
@@ -605,6 +735,11 @@ async function saveSettings() {
 
     // Refresh configurations list and validation checks
     await loadBackendSettings();
+
+    const chosenLang = selectLanguage ? selectLanguage.value : currentLanguage;
+    if (chosenLang !== currentLanguage) {
+      await setLanguage(chosenLang, true);
+    }
 
     logToConsole('Configuration saved successfully.', 'system');
     closeSettings();
@@ -1090,7 +1225,7 @@ async function startSession() {
 
   // 1. Fetch dynamically compiled active personality prompt from backend
   try {
-    const promptRes = await fetch(`${BACKEND_URL}/personalities/active/prompt`);
+    const promptRes = await fetch(`${BACKEND_URL}/personalities/active/prompt?language=${encodeURIComponent(currentLanguage)}`);
     if (promptRes.ok) {
       const promptData = await promptRes.json();
       dynamicInstructions = promptData.prompt || '';
@@ -1273,243 +1408,8 @@ function updateVisionUI(mode) {
   }
 }
 
-// ─── Personalities Manager logic ──────────────────────────────────────────────
-let selectedPersonalityId = 'meiko';
-let currentPersonalities = [];
-
-async function loadPersonalities() {
-  try {
-    const res = await fetch(`${BACKEND_URL}/personalities`);
-    if (!res.ok) throw new Error(`HTTP status ${res.status}`);
-    currentPersonalities = await res.json();
-
-    const activeRes = await fetch(`${BACKEND_URL}/personalities/active`);
-    if (activeRes.ok) {
-      const activeData = await activeRes.json();
-      selectedPersonalityId = activeData.id || 'meiko';
-    }
-
-    renderPersonalitiesList(currentPersonalities, selectedPersonalityId);
-  } catch (err) {
-    console.error('[!] Failed to load personalities:', err);
-  }
-}
-
-function renderPersonalitiesList(personalities, activeId) {
-  const container = document.getElementById('personalities-list');
-  if (!container) return;
-  container.innerHTML = '';
-
-  personalities.forEach(p => {
-    const item = document.createElement('div');
-    item.className = `personality-item ${p.id === activeId ? 'active' : ''}`;
-    
-    // Header (Name + Checkmark/Actions)
-    const header = document.createElement('div');
-    header.className = 'personality-item-header';
-    
-    const nameSpan = document.createElement('span');
-    nameSpan.className = 'personality-item-name';
-    nameSpan.textContent = p.name;
-    header.appendChild(nameSpan);
-    
-    if (p.id === activeId) {
-      const check = document.createElement('span');
-      check.className = 'personality-item-active-check';
-      check.textContent = '✓';
-      header.appendChild(check);
-    } else if (!p.builtin) {
-      const actions = document.createElement('div');
-      actions.className = 'personality-item-actions';
-      
-      const editBtn = document.createElement('button');
-      editBtn.className = 'personality-action-btn edit';
-      editBtn.textContent = '✎';
-      editBtn.title = 'Edit Personality';
-      editBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        openPersonalityModal('edit', p);
-      });
-      actions.appendChild(editBtn);
-      
-      const deleteBtn = document.createElement('button');
-      deleteBtn.className = 'personality-action-btn delete';
-      deleteBtn.textContent = '🗑';
-      deleteBtn.title = 'Delete Personality';
-      deleteBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        deletePersonality(p.id);
-      });
-      actions.appendChild(deleteBtn);
-      
-      header.appendChild(actions);
-    }
-    
-    item.appendChild(header);
-    
-    // Description
-    const desc = document.createElement('div');
-    desc.className = 'personality-item-desc';
-    desc.textContent = p.description || '';
-    item.appendChild(desc);
-    
-    // Meta (Voice & Tags)
-    const meta = document.createElement('div');
-    meta.className = 'personality-item-meta';
-    
-    const voiceLabel = document.createElement('span');
-    voiceLabel.textContent = `Voice: ${p.voice}`;
-    meta.appendChild(voiceLabel);
-    
-    const tagsDiv = document.createElement('div');
-    tagsDiv.className = 'personality-item-tags';
-    if (p.tags && p.tags.length > 0) {
-      p.tags.forEach(tag => {
-        const tSpan = document.createElement('span');
-        tSpan.className = 'personality-item-tag';
-        tSpan.textContent = tag;
-        tagsDiv.appendChild(tSpan);
-      });
-    }
-    meta.appendChild(tagsDiv);
-    
-    item.appendChild(meta);
-    
-    // Selection Handler
-    item.addEventListener('click', () => {
-      if (p.id !== selectedPersonalityId) {
-        selectedPersonalityId = p.id;
-        
-        // Auto-update default voice selector
-        if (p.voice) {
-          selectVoice.value = p.voice;
-        }
-        
-        renderPersonalitiesList(currentPersonalities, selectedPersonalityId);
-      }
-    });
-    
-    container.appendChild(item);
-  });
-}
-
-function openPersonalityModal(mode = 'create', p = null) {
-  const modal = document.getElementById('personality-modal-backdrop');
-  const title = document.getElementById('personality-modal-title');
-  const inputMode = document.getElementById('personality-form-mode');
-  const inputId = document.getElementById('personality-form-id');
-  const name = document.getElementById('personality-name');
-  const description = document.getElementById('personality-description');
-  const voice = document.getElementById('personality-voice');
-  const systemPrompt = document.getElementById('personality-system-prompt');
-  const rules = document.getElementById('personality-rules');
-  const tags = document.getElementById('personality-tags');
-
-  inputMode.value = mode;
-  
-  if (mode === 'edit' && p) {
-    title.textContent = 'Edit Personality';
-    inputId.value = p.id;
-    name.value = p.name;
-    name.disabled = true;
-    description.value = p.description || '';
-    voice.value = p.voice || 'Aoede';
-    systemPrompt.value = p.system_prompt || '';
-    rules.value = p.rules || '';
-    tags.value = (p.tags || []).join(', ');
-  } else {
-    title.textContent = 'Create Personality';
-    inputId.value = '';
-    name.value = '';
-    name.disabled = false;
-    description.value = '';
-    voice.value = 'Aoede';
-    systemPrompt.value = '';
-    rules.value = '';
-    tags.value = '';
-  }
-
-  modal.classList.add('open');
-}
-
-function closePersonalityModal() {
-  const modal = document.getElementById('personality-modal-backdrop');
-  modal.classList.remove('open');
-}
-
-async function savePersonality() {
-  const mode = document.getElementById('personality-form-mode').value;
-  const id = document.getElementById('personality-form-id').value;
-  const name = document.getElementById('personality-name').value.trim();
-  const description = document.getElementById('personality-description').value.trim();
-  const voice = document.getElementById('personality-voice').value;
-  const systemPrompt = document.getElementById('personality-system-prompt').value;
-  const rules = document.getElementById('personality-rules').value;
-  const tagsStr = document.getElementById('personality-tags').value;
-  
-  if (!name || !systemPrompt || !rules) {
-    alert('Name, System Prompt, and Rules are required.');
-    return;
-  }
-
-  const tags = tagsStr.split(',').map(t => t.trim()).filter(t => t.length > 0);
-  const finalId = mode === 'create' ? name.toLowerCase().replace(/[^a-z0-9_-]/g, '_') : id;
-  
-  if (!finalId) {
-    alert('Invalid name or ID.');
-    return;
-  }
-
-  const payload = {
-    id: finalId,
-    name,
-    description,
-    voice,
-    system_prompt: systemPrompt,
-    rules,
-    tags
-  };
-
-  const url = mode === 'create' ? `${BACKEND_URL}/personalities/create` : `${BACKEND_URL}/personalities/update`;
-
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-
-    if (!res.ok) {
-      const errData = await res.json();
-      throw new Error(errData.detail || `HTTP status ${res.status}`);
-    }
-
-    logToConsole(`Saved personality: ${name}`, 'system');
-    closePersonalityModal();
-    await loadPersonalities();
-  } catch (err) {
-    console.error('[!] Failed to save personality:', err);
-    alert(`Error saving personality: ${err.message}`);
-  }
-}
-
-async function deletePersonality(pid) {
-  if (!confirm(`Are you sure you want to delete this custom personality?`)) return;
-  try {
-    const res = await fetch(`${BACKEND_URL}/personalities/delete`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: pid })
-    });
-    if (!res.ok) throw new Error(`HTTP status ${res.status}`);
-    
-    logToConsole(`Deleted personality: ${pid}`, 'system');
-    await loadPersonalities();
-  } catch (err) {
-    console.error('[!] Failed to delete personality:', err);
-    logToConsole('Error: Failed to delete personality.', 'system');
-  }
-}
+// ─── Companion Identity (Alfred) ─────────────────────────────────────────────
+let selectedPersonalityId = 'alfred';
 
 function toggleDeveloperHud(enabled) {
   const hud = document.getElementById('developer-hud');
@@ -2046,6 +1946,139 @@ function vocalizeReminder(note) {
     }
   } catch (e) {
     console.warn("Failed to synthesize reminder vocalization:", e);
+  }
+}
+
+// ─── Co-Presenter Mode Functions (Hands-Free) ─────────────────────────────────
+
+async function togglePresentationMode() {
+  if (isPresentationMode) {
+    await exitPresentationMode();
+  } else {
+    await enterPresentationMode();
+  }
+}
+
+async function enterPresentationMode() {
+  try {
+    await fetch(`${BACKEND_URL}/presentation/start`, { method: 'POST' });
+  } catch (e) {
+    console.warn('[!] Failed to notify presentation backend:', e);
+  }
+
+  isPresentationMode = true;
+  document.body.classList.add('presentation-mode');
+  if (btnPresentation) btnPresentation.classList.add('active');
+  if (overlayPresentation) overlayPresentation.classList.remove('hidden');
+
+  if (chatManager) {
+    chatManager.setPresentationMode(true);
+  }
+
+  if (statusIndicator) {
+    statusIndicator.updateStatus('presenting');
+  }
+
+  resetCoPresenterPills();
+  if (pillVoice) pillVoice.classList.add('active');
+  if (pillLanguage) {
+    pillLanguage.classList.add('active');
+    if (pillLangText) {
+      pillLangText.innerText = currentLanguage === 'tenglish' ? '🌐 Tenglish' : '🌐 English';
+    }
+  }
+  if (presLangLabel) {
+    presLangLabel.innerText = currentLanguage === 'tenglish' ? 'Switch to English' : 'Switch to Tenglish';
+  }
+
+  // If live voice session is not running, start it
+  if (chatManager && !chatManager.isSessionActive) {
+    await startSession();
+  } else if (chatManager && chatManager.isSessionActive) {
+    // If live session is already active, immediately inject presentation directive
+    if (currentLanguage === 'tenglish') {
+      chatManager.sendPresentationCue('[System Directive: Expo Co-Presenter Mode is now LIVE with the judges and audience. You must co-present and speak strictly in TENGLISH using Romanized script. Absolute rule: Even if Phani, judges, or attendees speak in 100% English, you MUST respond in Tenglish! When addressed about the judges, greet them directly in charismatic butler Tenglish: "Honorable judges, namaskaram! Nenu eppudu mee service lo untanu..."]');
+    } else {
+      chatManager.sendPresentationCue('[System Directive: Expo Co-Presenter Mode is now LIVE with the judges and audience. Co-present in English with British butler wit and concise remarks.]');
+    }
+  }
+}
+
+async function exitPresentationMode() {
+  try {
+    await fetch(`${BACKEND_URL}/presentation/stop`, { method: 'POST' });
+  } catch (e) {
+    console.warn('[!] Presentation stop request failed:', e);
+  }
+
+  isPresentationMode = false;
+  document.body.classList.remove('presentation-mode');
+  if (btnPresentation) btnPresentation.classList.remove('active');
+  if (overlayPresentation) overlayPresentation.classList.add('hidden');
+
+  if (chatManager) {
+    chatManager.setPresentationMode(false);
+  }
+
+  if (statusIndicator) {
+    statusIndicator.updateStatus(chatManager && chatManager.isSessionActive ? 'listening' : 'idle');
+  }
+
+  resetCoPresenterPills();
+}
+
+function resetCoPresenterPills() {
+  [pillVoice, pillResearch, pillVision, pillMemory, pillLanguage].forEach(pill => {
+    if (pill) {
+      pill.classList.remove('active', 'demonstrating');
+    }
+  });
+  if (pillLanguage) {
+    pillLanguage.classList.add('active');
+    if (pillLangText) {
+      pillLangText.innerText = currentLanguage === 'tenglish' ? '🌐 Tenglish' : '🌐 English';
+    }
+  }
+  if (copresActiveDemo) {
+    copresActiveDemo.classList.add('hidden');
+  }
+}
+
+function handlePresentationToolActivity(toolName) {
+  if (!isPresentationMode) return;
+
+  if (['research_topic', 'scrape_url', 'summarize_website', 'news_digest', 'multi_page_research'].includes(toolName)) {
+    if (pillResearch) {
+      pillResearch.classList.add('active', 'demonstrating');
+    }
+    if (copresActiveDemo && demoStatusText) {
+      demoStatusText.textContent = 'Conducting live web research & report synthesis...';
+      copresActiveDemo.classList.remove('hidden');
+    }
+    if (statusIndicator) {
+      statusIndicator.updateStatus('demo_running');
+    }
+  } else if (['save_core_memory', 'retrieve_memory', 'save_note', 'read_notes'].includes(toolName)) {
+    if (pillMemory) {
+      pillMemory.classList.add('active', 'demonstrating');
+    }
+    if (copresActiveDemo && demoStatusText) {
+      demoStatusText.textContent = 'Accessing persistent memory engine...';
+      copresActiveDemo.classList.remove('hidden');
+    }
+  }
+}
+
+function handlePresentationToolCompleted(toolName) {
+  if (!isPresentationMode) return;
+
+  if (['research_topic', 'scrape_url', 'summarize_website', 'news_digest', 'multi_page_research'].includes(toolName)) {
+    if (pillResearch) pillResearch.classList.remove('demonstrating');
+    if (copresActiveDemo) copresActiveDemo.classList.add('hidden');
+    if (statusIndicator) statusIndicator.updateStatus('presenting');
+  } else if (['save_core_memory', 'retrieve_memory', 'save_note', 'read_notes'].includes(toolName)) {
+    if (pillMemory) pillMemory.classList.remove('demonstrating');
+    if (copresActiveDemo) copresActiveDemo.classList.add('hidden');
   }
 }
 

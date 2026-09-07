@@ -166,6 +166,22 @@ export class StatusIndicator {
         text = 'Connecting to Meiko...';
         icon = '⚡';
         break;
+      case 'presenting':
+        text = `Presenting — Step ${this.presentationStep || '?'}`;
+        icon = '📊';
+        break;
+      case 'presenting_transition':
+        text = 'Transitioning...';
+        icon = '🎬';
+        break;
+      case 'qa_mode':
+        text = 'Q&A Mode — Ask me anything!';
+        icon = '🎤';
+        break;
+      case 'demo_running':
+        text = 'Running live demo...';
+        icon = '🚀';
+        break;
       default:
         text = 'Click "Start Session" to begin';
         icon = '✦';
@@ -173,5 +189,9 @@ export class StatusIndicator {
     }
 
     this.statusTextEl.innerHTML = `<span class="status-icon">${icon}</span> ${text}`;
+  }
+
+  setPresentationStep(stepIndex, totalSteps) {
+    this.presentationStep = `${stepIndex + 1} of ${totalSteps}`;
   }
 }

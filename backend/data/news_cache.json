@@ -34,5 +34,38 @@
         "https://www.cbsnews.com/news/cockroach-janta-party-india-online-protest/"
       ]
     }
+  },
+  "spirit movie prabhas vanga": {
+    "timestamp": 1788746973.8247826,
+    "result": {
+      "summary": "Here is the news digest for Spirit movie Prabhas Vanga.",
+      "report_markdown": "# Daily News Digest: Spirit movie Prabhas Vanga\n\nUnable to generate via Gemini: Gemini API (gemini-2.0-flash-lite) returned HTTP Error 404: Not Found. Body: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.0-flash-lite is no longer available. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API.\",\n    \"status\": \"NOT_FOUND\"\n  }\n}",
+      "report_path": "C:\\Users\\phani\\Desktop\\dhana-ai\\backend\\data\\reports\\2026-09-07-news-digest-spirit-movie-prabhas-vanga.md",
+      "sources": [
+        "https://www.indiatoday.in/movies/regional-cinema/story/prabhas-spirit-40-percent-shoot-complete-sandeep-reddy-vanga-update-2951804-2026-07-21",
+        "https://www.gulte.com/featured/417364/vanga-breaks-every-rule-of-prabhas-for-spirit",
+        "https://timesofindia.indiatimes.com/entertainment/telugu/movies/news/sandeep-reddy-vanga-adopts-unique-shooting-plan-for-prabhas-spirit-says-output-is-shaping-up-well/articleshow/133099292.cms",
+        "https://www.telugutimes.net/en/cinemas/cinema-news/sandeep-reddy-vanga-shares-major-update-on-prabhas-spirit-353829.html",
+        "https://www.imdb.com/title/tt15547882/"
+      ]
+    }
+  },
+  "artificial intelligence": {
+    "timestamp": 1788747215.7343924,
+    "result": {
+      "summary": "MIT researchers have unveiled a new machine-learning framework that improves computational protein design. By creating sequences beyond what exists in nature, this novel system opens new possibilities for synthetic biology and drug discovery!",
+      "report_markdown": "# Daily News Digest: Artificial Intelligence\n\n## Today's Headlines\n- MIT researchers introduce a machine-learning framework to advance computational protein design beyond natural sequences.\n\n## Summary\nCurrent developments highlight artificial intelligence's expanding influence in biotechnology. Researchers are increasingly leveraging custom machine-learning architectures to design entirely novel biological structures, moving beyond the limits of naturally occurring sequences.\n\n## Important Developments\n\n### Biotechnology & Scientific Research\nResearchers at MIT have developed a novel machine-learning framework engineered to improve the success rate of computational protein design [1]. Rather than replicating or relying on protein sequences found in nature, the model focuses on generating entirely new protein structures [1]. This approach aims to enhance synthetic biology workflows and unlock potential applications in therapeutic design and molecular engineering [1].\n\n## Sources\n1. [Artificial intelligence | MIT News](https://news.mit.edu/topic/artificial-intelligence2)",
+      "report_path": "C:\\Users\\phani\\Desktop\\dhana-ai\\backend\\data\\reports\\2026-09-07-news-digest-artificial-intelligence.md",
+      "sources": [
+        "https://guides.library.georgetown.edu/ai/news",
+        "https://techcrunch.com/category/artificial-intelligence/",
+        "https://news.mit.edu/topic/artificial-intelligence2",
+        "https://www.reuters.com/technology/artificial-intelligence/",
+        "https://www.wsj.com/tech/ai",
+        "https://www.reddit.com/r/artificial/",
+        "https://www.artificialintelligence-news.com/",
+        "https://tech.yahoo.com/ai/"
+      ]
+    }
   }
 }

@@ -1824,6 +1824,358 @@ input:checked + .toggle-slider:before {
   animation: pulse-breathing 1.5s infinite;
 }
 
+/* ═══════════════════════════════════════════════════
+   PRESENTATION MODE
+   ═══════════════════════════════════════════════════ */
 
+/* Presentation toggle button in footer */
+.presentation-btn {
+  transition: all 0.3s ease;
+}
+.presentation-btn.active {
+  background: rgba(255, 165, 0, 0.15) !important;
+  border-color: #ff9500 !important;
+  color: #ff9500 !important;
+  box-shadow: 0 0 15px rgba(255, 165, 0, 0.3);
+}
 
+/* Body class: presentation-mode */
+body.presentation-mode .app-main {
+  grid-template-columns: 1.5fr 1fr;
+}
+
+body.presentation-mode .orb-container {
+  transform: scale(1.15);
+  transition: transform 0.5s ease;
+}
+
+body.presentation-mode .orb-core {
+  box-shadow:
+    0 0 40px rgba(0, 245, 255, 0.4),
+    0 0 80px rgba(0, 245, 255, 0.2),
+    0 0 120px rgba(171, 71, 188, 0.15),
+    inset 0 0 30px rgba(0, 245, 255, 0.15);
+}
+
+/* Presentation Overlay */
+.presentation-overlay {
+  position: fixed;
+  top: 70px;
+  right: 0;
+  bottom: 90px;
+  width: 340px;
+  background: rgba(9, 10, 15, 0.95);
+  backdrop-filter: blur(20px);
+  border-left: 1px solid rgba(255, 165, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  z-index: 100;
+  animation: slide-in-right 0.4s ease;
+}
+
+.presentation-overlay.hidden {
+  display: none;
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* Presentation Header */
+.presentation-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 165, 0, 0.15);
+}
+
+.presentation-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 165, 0, 0.12);
+  border: 1px solid rgba(255, 165, 0, 0.3);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #ff9500;
+  margin-bottom: 8px;
+}
+
+.presentation-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff9500;
+  animation: pulse-breathing 1.5s infinite;
+}
+
+.presentation-project-name {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+  letter-spacing: 0.5px;
+}
+
+.presentation-subtitle {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  margin: 4px 0 0 0;
+}
+
+/* Hands-Free Co-Presenter Body */
+.copresenter-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.copresenter-status-card {
+  position: relative;
+  background: rgba(255, 165, 0, 0.05);
+  border: 1px solid rgba(255, 165, 0, 0.2);
+  border-radius: 16px;
+  padding: 18px 16px;
+  text-align: center;
+  overflow: hidden;
+  box-shadow: 0 0 20px rgba(255, 165, 0, 0.05);
+}
+
+.copresenter-state-badge {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #ff9500;
+  margin-bottom: 8px;
+  letter-spacing: 0.5px;
+}
+
+.copresenter-tip {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Feature Showcase Pills */
+.copresenter-features-showcase {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.copres-feature-pill {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: all 0.3s ease;
+}
+
+.copres-feature-pill .pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  transition: all 0.3s ease;
+}
+
+.copres-feature-pill.active {
+  background: rgba(0, 245, 255, 0.08);
+  border-color: rgba(0, 245, 255, 0.3);
+  color: var(--accent-cyan);
+  box-shadow: 0 0 15px rgba(0, 245, 255, 0.1);
+}
+
+.copres-feature-pill.active .pill-dot {
+  background: var(--accent-cyan);
+  box-shadow: 0 0 8px var(--accent-cyan);
+}
+
+.copres-feature-pill.demonstrating {
+  background: rgba(255, 165, 0, 0.1);
+  border-color: rgba(255, 165, 0, 0.4);
+  color: #ff9500;
+  box-shadow: 0 0 15px rgba(255, 165, 0, 0.15);
+}
+
+.copres-feature-pill.demonstrating .pill-dot {
+  background: #ff9500;
+  box-shadow: 0 0 8px #ff9500;
+  animation: blink 0.8s infinite;
+}
+
+/* Active Demo Indicator */
+.copresenter-active-demo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: rgba(255, 165, 0, 0.12);
+  border: 1px solid rgba(255, 165, 0, 0.3);
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #ff9500;
+  animation: fade-in 0.3s ease;
+}
+
+.copresenter-active-demo.hidden {
+  display: none;
+}
+
+.demo-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 165, 0, 0.3);
+  border-top-color: #ff9500;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Presentation Controls */
+.presentation-controls {
+  padding: 14px 16px;
+  border-top: 1px solid rgba(255, 165, 0, 0.15);
+  display: flex;
+  gap: 10px;
+}
+
+.pres-ctrl-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 67, 54, 0.2);
+  background: rgba(244, 67, 54, 0.08);
+  color: #f44336;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.pres-ctrl-btn:hover {
+  background: rgba(244, 67, 54, 0.16);
+  border-color: rgba(244, 67, 54, 0.4);
+}
+
+#pres-lang-toggle-btn {
+  border-color: rgba(0, 245, 255, 0.25);
+  background: rgba(0, 245, 255, 0.08);
+  color: var(--accent-cyan);
+}
+
+#pres-lang-toggle-btn:hover {
+  background: rgba(0, 245, 255, 0.18);
+  border-color: rgba(0, 245, 255, 0.5);
+  box-shadow: 0 0 12px rgba(0, 245, 255, 0.2);
+}
+
+/* When presentation is active, adjust console panel */
+body.presentation-mode .console-panel {
+  margin-right: 340px;
+  transition: margin-right 0.4s ease;
+}
+
+/* ==========================================================================
+   Language Switcher & UI Components
+   ========================================================================== */
+.lang-toggle-pill {
+  display: flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-light);
+  border-radius: 20px;
+  padding: 3px 6px;
+  gap: 3px;
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+}
+
+.lang-toggle-pill:hover {
+  border-color: rgba(0, 245, 255, 0.35);
+  box-shadow: 0 0 14px rgba(0, 245, 255, 0.12);
+  background: rgba(0, 245, 255, 0.03);
+}
+
+.lang-pill-icon {
+  font-size: 0.85rem;
+  padding: 0 2px 0 4px;
+  opacity: 0.85;
+}
+
+.lang-pill-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  outline: none;
+}
+
+.lang-pill-btn:hover {
+  color: var(--text-primary);
+}
+
+.lang-pill-btn.active {
+  background: rgba(0, 245, 255, 0.15);
+  color: var(--accent-cyan);
+  box-shadow: 0 0 10px rgba(0, 245, 255, 0.25);
+  font-weight: 700;
+}
+
+.lang-pill-sep {
+  color: rgba(255, 255, 255, 0.15);
+  font-size: 0.7rem;
+  user-select: none;
+}
+
+/* Copresenter Language Pill Style */
+#pill-language.active {
+  border-color: rgba(0, 245, 255, 0.4);
+  background: rgba(0, 245, 255, 0.1);
+  color: var(--accent-cyan);
+}
+#pill-language.active .pill-dot {
+  background: var(--accent-cyan);
+  box-shadow: 0 0 8px var(--accent-cyan);
+}
 

@@ -135,7 +135,7 @@ class ProactiveEngine:
         self.is_evaluating = True
         try:
             active_p = get_active_personality()
-            persona_name = active_p.get("name", "Meiko")
+            persona_name = active_p.get("name", "Alfred")
 
             # 1. Attempt LLM-based memory grounding first
             candidate_dict = None

@@ -55,6 +55,7 @@ export class ChatManager {
     this.geminiClient = null;
     this.isSessionActive = false;
     this.isMuted = false;
+    this.presentationMode = false;
 
     // Elements & components
     this.chatPanel = options.chatPanel;
@@ -78,6 +79,8 @@ export class ChatManager {
     this.onSessionStopped = options.onSessionStopped || (() => {});
     this.onSessionError = options.onSessionError || (() => {});
     this.onToolActivityLog = options.onToolActivityLog || (() => {});
+    this.onToolStart = options.onToolStart || (() => {});
+    this.onToolEnd = options.onToolEnd || (() => {});
 
     // Vision Capture module
     this.visionCapture = new VisionCapture({
@@ -423,6 +426,40 @@ export class ChatManager {
     }
   }
 
+  setPresentationMode(active) {
+    this.presentationMode = Boolean(active);
+    if (this.onDebugLog) {
+      this.onDebugLog(`Presentation mode ${this.presentationMode ? 'enabled' : 'disabled'} in ChatManager.`);
+    }
+  }
+
+  sendPresentationCue(cueText) {
+    if (!cueText || !cueText.trim()) return;
+    if (this.geminiClient && this.geminiClient.isConnected) {
+      if (this.conversationManager) {
+        this.conversationManager.setState('thinking');
+      }
+      this.geminiClient.sendClientContent(cueText, true);
+      if (this.onDebugLog) {
+        this.onDebugLog(`Sent presentation cue to Gemini Live: ${cueText}`);
+      }
+    }
+  }
+
+  sendLanguageSwitchDirective(newLanguage) {
+    if (!this.geminiClient || !this.geminiClient.isConnected) return;
+    let directive = '';
+    if (newLanguage === 'tenglish') {
+      directive = '[System Directive: Immediately switch your language to TENGLISH. Follow all Tenglish master instructions completely: use natural Telugu-English code-switching in Romanized script, retain English technical words, attach Telugu verbal/noun inflections, and match conversational register. Speak in Tenglish from now on.]';
+    } else {
+      directive = '[System Directive: Immediately switch your language to ENGLISH. Converse strictly, naturally, and completely in English for all dialogue, responses, and captions from now on.]';
+    }
+    this.geminiClient.sendClientContent(directive, true);
+    if (this.onDebugLog) {
+      this.onDebugLog(`Sent dynamic language switch directive to Gemini Live: ${newLanguage}`);
+    }
+  }
+
   // Handle Tool Calling Integration through ChatManager orchestrator
   async handleToolCall({ id, name, args }) {
     // 1. Determine active execution state for status indicators
@@ -447,6 +484,9 @@ export class ChatManager {
     let logEntry = null;
     if (this.onToolActivityLog) {
       logEntry = this.onToolActivityLog(`⚙️ ${label}...`, 'tool');
+    }
+    if (this.onToolStart) {
+      try { this.onToolStart(name, args); } catch (e) {}
     }
 
     const toolMeta = this.toolDispatcher ? this.toolDispatcher.metadata[name] : null;
@@ -535,6 +575,10 @@ export class ChatManager {
       if (pollingInterval) {
         clearInterval(pollingInterval);
       }
+    }
+
+    if (this.onToolEnd) {
+      try { this.onToolEnd(name, result); } catch (e) {}
     }
 
     if (this.geminiClient) {

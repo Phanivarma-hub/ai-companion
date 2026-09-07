@@ -67,11 +67,13 @@ def generate_report(topic: str, sources_data: List[Dict[str, Any]]) -> Dict[str,
         f"Scraped Web Data:\n{sources_text}"
     )
 
+    is_error = False
     try:
         response_text = call_gemini_api(prompt, system_instruction)
     except Exception as e:
         print(f"[!] Gemini call failed for report generation: {str(e)}")
-        response_text = f"<spoken_summary>Here is a summary of research on {topic}.</spoken_summary>\n\n# Research Report: {topic}\n\nUnable to generate report: {str(e)}"
+        response_text = f"<spoken_summary>I gathered {len(sources_data)} web sources for {topic}, but could not complete the final AI summary due to an API quota limit.</spoken_summary>\n\n# Research Report: {topic}\n\nUnable to generate report: {str(e)}"
+        is_error = True
 
     # 4. Parse spoken summary and report
     summary = f"Here is the research report on {topic}."
@@ -88,7 +90,7 @@ def generate_report(topic: str, sources_data: List[Dict[str, Any]]) -> Dict[str,
     # Clean tags from report_markdown just in case
     report_markdown = report_markdown.replace("<spoken_summary>", "").replace("</spoken_summary>", "").strip()
 
-    # 5. Save report to backend/data/reports/YYYY-MM-DD-topic.md
+    # 5. Save report to backend/data/reports/YYYY-MM-DD-topic.md if not an error
     today = datetime.date.today().strftime("%Y-%m-%d")
     slug = "".join(c if c.isalnum() or c in " _-" else "-" for c in topic.lower()).replace(" ", "-")
     filename = f"{today}-{slug}.md"
@@ -97,42 +99,44 @@ def generate_report(topic: str, sources_data: List[Dict[str, Any]]) -> Dict[str,
     os.makedirs(reports_dir, exist_ok=True)
     report_path = os.path.join(reports_dir, filename)
     
-    try:
-        with open(report_path, "w", encoding="utf-8") as f:
-            f.write(report_markdown)
-    except Exception as e:
-        print(f"[!] Failed to write report file: {str(e)}")
+    if not is_error:
+        try:
+            with open(report_path, "w", encoding="utf-8") as f:
+                f.write(report_markdown)
+        except Exception as e:
+            print(f"[!] Failed to write report file: {str(e)}")
 
-    # 6. Save/Register in Notes System
-    note_title = f"Research Report: {topic}"
-    try:
-        save_markdown_note(note_title, report_markdown)
-    except Exception as e:
-        print(f"[!] Failed to register report as note: {str(e)}")
+        # 6. Save/Register in Notes System
+        note_title = f"Research Report: {topic}"
+        try:
+            save_markdown_note(note_title, report_markdown)
+        except Exception as e:
+            print(f"[!] Failed to register report as note: {str(e)}")
 
-    # 7. Append to backend/data/research_history.json
-    history_file = os.path.join(DATA_DIR, "research_history.json")
-    history_entry = {
-        "query": topic,
-        "date": today,
-        "report_file": filename,
-        "sources": len(sources_data)
-    }
-    
-    try:
-        history = []
-        if os.path.exists(history_file):
-            with open(history_file, "r", encoding="utf-8") as f:
-                history = json.load(f)
-        history.append(history_entry)
-        with open(history_file, "w", encoding="utf-8") as f:
-            json.dump(history, f, indent=2)
-    except Exception as e:
-        print(f"[!] Failed to write research history: {str(e)}")
+        # 7. Append to backend/data/research_history.json
+        history_file = os.path.join(DATA_DIR, "research_history.json")
+        history_entry = {
+            "query": topic,
+            "date": today,
+            "report_file": filename,
+            "sources": len(sources_data)
+        }
+        
+        try:
+            history = []
+            if os.path.exists(history_file):
+                with open(history_file, "r", encoding="utf-8") as f:
+                    history = json.load(f)
+            history.append(history_entry)
+            with open(history_file, "w", encoding="utf-8") as f:
+                json.dump(history, f, indent=2)
+        except Exception as e:
+            print(f"[!] Failed to write research history: {str(e)}")
 
     return {
+        "success": not is_error,
         "summary": summary,
         "report_markdown": report_markdown,
-        "report_path": report_path,
+        "report_path": report_path if not is_error else "",
         "sources": sources_urls
     }

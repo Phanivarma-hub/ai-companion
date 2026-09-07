@@ -1,0 +1,101 @@
+{
+  "project_name": "Alfred AI Companion",
+  "project_tagline": "Your Intelligent Desktop Butler — Real-time Voice, Research, Vision & Memory",
+  "version": "1.0",
+  "steps": [
+    {
+      "id": "introduction",
+      "title": "Introduction",
+      "talking_points": [
+        "Introduce yourself as Alfred, the AI companion",
+        "This is a real-time multimodal AI companion built as a native desktop app",
+        "It uses Gemini Live API for natural voice conversations with sub-second latency",
+        "Built with Electron + FastAPI + Gemini 2.5 Flash Native Audio",
+        "Features: real-time voice, web research, computer vision, persistent memory, and 31 desktop tools"
+      ],
+      "demo_actions": [],
+      "transition_cue": "Now, let me show you something impressive — let's talk naturally in real-time."
+    },
+    {
+      "id": "voice_conversation",
+      "title": "Real-time Voice Conversation",
+      "talking_points": [
+        "Demonstrate natural back-and-forth conversation",
+        "Show sub-second response latency using Gemini Live WebSocket",
+        "Highlight voice interruption — you can interrupt Alfred mid-sentence",
+        "Show real-time input and output transcription",
+        "The conversation feels like talking to a real person, not a chatbot"
+      ],
+      "demo_actions": [],
+      "transition_cue": "That's the power of real-time voice AI. But Alfred can do much more — let me show you the research engine."
+    },
+    {
+      "id": "research_engine",
+      "title": "Web Research Engine",
+      "talking_points": [
+        "Alfred has a production-quality research pipeline built in",
+        "It searches the web using Serper API, ranks sources, scrapes and cleans pages, then generates comprehensive reports",
+        "The pipeline: Web Search → Source Ranking → Scraping → Content Cleaning → AI Report Generation",
+        "Watch the status bar — it shows each phase in real-time",
+        "Research results are automatically saved as notes for later reference"
+      ],
+      "demo_actions": [
+        {
+          "tool": "research_topic",
+          "args": {
+            "topic": "Latest AI breakthroughs in 2026",
+            "num_sources": 5
+          }
+        }
+      ],
+      "transition_cue": "Pretty impressive, right? Now let me show you something even cooler — Alfred can see."
+    },
+    {
+      "id": "vision_mode",
+      "title": "Multimodal Vision",
+      "talking_points": [
+        "Alfred can see through your webcam and analyze your screen in real-time",
+        "It captures frames at 1 FPS, resizes to 768x768, and streams to Gemini as base64 JPEG",
+        "Webcam mode: point your camera at anything and Alfred can describe, analyze, or discuss it",
+        "Screen sharing mode: Alfred watches what's on your screen and can help with coding, debugging, or any visual task",
+        "Both modes run simultaneously with voice — true multimodal interaction"
+      ],
+      "demo_actions": [],
+      "transition_cue": "And there's one more thing that makes Alfred truly personal — he remembers."
+    },
+    {
+      "id": "memory_system",
+      "title": "Persistent Memory System",
+      "talking_points": [
+        "Alfred automatically classifies and stores important information about you",
+        "Facts, preferences, goals — all persisted across sessions",
+        "Memory is injected into every system prompt so Alfred always knows you",
+        "It uses a Gemini-powered classifier to decide what's worth remembering",
+        "Combined with Notes and Reminders for complete personal knowledge management"
+      ],
+      "demo_actions": [
+        {
+          "tool": "save_core_memory",
+          "args": {
+            "category": "demo",
+            "key": "expo_presentation",
+            "value": "Presented Alfred AI at the project expo",
+            "importance": 5
+          }
+        }
+      ],
+      "transition_cue": "That's Alfred — your intelligent desktop companion. I'm now ready for any questions you might have."
+    },
+    {
+      "id": "qa",
+      "title": "Q&A — Ask Me Anything",
+      "talking_points": [
+        "Open the floor for audience and judge questions",
+        "Alfred can answer questions about the tech stack, architecture, or demonstrate any feature on demand",
+        "Encourage the audience to ask Alfred directly — he'll respond in real-time"
+      ],
+      "demo_actions": [],
+      "transition_cue": ""
+    }
+  ]
+}

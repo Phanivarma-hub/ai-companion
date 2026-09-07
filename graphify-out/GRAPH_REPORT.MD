@@ -9,6 +9,33 @@ A **Production-Quality Web Research Engine** powered by Gemini Live, Scrapling, 
 
 A **Fully Dynamic Personality System** has been implemented, eliminating hardcoded system instructions and rules constants. It loads characters dynamically from JSON files, supports built-in (Meiko, Alfred) and custom user-defined personalities, updates active voices automatically, exposes personality-management REST endpoints, compiles dynamic prompt instructions at runtime, and exposes a Developer HUD within the logs panel.
 
+A **Hands-Free AI Co-Presenter Mode** has been fully integrated for project expos and demonstrations. It eliminates manual slide clickers and rigid cue words, transforming Alfred into an attentive, natural AI co-presenter with dry British butler wit. Alfred listens continuously over the microphone, chimes in naturally with concise comedic and technical remarks (1–3 sentences), and autonomously triggers live feature demonstrations (such as web research and persistent memory) upon voice request.
+
+A **Master Tenglish Language Engine & Dynamic Language Switcher** has been fully integrated. Tenglish (`"tenglish"`) is now the primary conversational language of the companion, strictly and completely following the 1,116-line master instruction in `backend/Tenglish.md` (natural Telugu-English code-switching, Romanized script, retained English technical nouns, and Telugu verb/noun inflections). Users can toggle between Tenglish and English seamlessly at any time via a 1-click header pill, the Settings sidebar, presentation controls, or mid-session zero-drop conversational directives over the live WebSocket.
+
+---
+
+### Tenglish Language & Switching Components [NEW / UPDATED]:
+* **`backend/config/defaults.json` & `backend/config/settings.json` [UPDATED]**: Added default configuration `"language": "tenglish"`.
+* **`backend/config/config_manager.py` [UPDATED]**: Added `language` to default schemas and safety fallback defaults.
+* **`backend/personality/personality_manager.py` [UPDATED]**: Cached reader for `backend/Tenglish.md`, added `get_active_language()`, `set_active_language()`, and updated `build_active_prompt()` to dynamically inject master Tenglish guidelines or English directives into active session instructions.
+* **`backend/main.py` [UPDATED]**: Added `language` field to `SettingsUpdateRequest`, exposed `language` in `GET /settings`, created `POST /settings/language` endpoint, and updated `GET /personalities/active/prompt` to accept `?language=` override query parameter.
+* **`renderer/index.html` [UPDATED]**: Added segmented header language toggle (`🌐 TENGLISH / ENG`), Language mode selector in the Settings sidebar, and presentation language toggle button with a showcase pill (`pill-language`).
+* **`renderer/css/style.css` [UPDATED]**: Styled header language toggle pill, segmented buttons, active states, and presentation mode controls with dark-neon cyberpunk accents.
+* **`renderer/ai/chat_manager.js` [UPDATED]**: Added `sendLanguageSwitchDirective()` for zero-drop direct conversational injection over the active Gemini Live WebSocket.
+* **`renderer/app.js` [UPDATED]**: Integrated language state synchronization, UI button listeners, dynamic prompt querying with `?language=`, direct injection on live toggle, and presentation mode language controls.
+
+---
+
+### Presentation Mode Components [UPDATED]:
+* **`backend/personality/personalities/alfred.json` [UPDATED]**: Overhauled base `system_prompt`, `rules`, and `presentation_addendum` into an authentic Tenglish AI Butler persona. Eliminated English-only examples and "avoids slang" bias; added rich bilingual butler response patterns and exact few-shot dialogue training for judge interactions (*"Alfred, the judges want to speak to you. Personally."* -> *"Honorable judges, namaskaram! Nenu eppudu mee service lo untanu..."*).
+* **`backend/personality/personality_manager.py` [UPDATED]**: Implemented a Top-Level Language Directive Header at Line 1 of `build_active_prompt()` providing a strong primacy anchor for Gemini Live audio-to-audio decoding, forbidding English slipups or "flow lo ochesindi" apologies, and bookending the prompt with a closing reinforcement.
+* **`backend/presentation/presentation_engine.py` [UPDATED]**: Dynamic prompt context generator supplying Alfred with an Expo Co-Presenter briefing and direct in-character introduction tailored dynamically to the active language (`tenglish` vs `english`).
+* **`renderer/app.js` [UPDATED]**: Dispatches real-time Tenglish co-presenter cues over the active WebSocket upon entering presentation mode and during mid-session language toggles, priming immediate Tenglish judge greetings.
+* **`renderer/index.html` [UPDATED]**: Minimalist **Hands-Free Co-Presenter HUD** displaying live audio state, active feature showcase pills, live demo status banners, and a single exit button.
+* **`renderer/css/style.css` [UPDATED]**: Modern cyberpunk styles for the hands-free HUD, glowing status cards, pulsing live indicators, and active feature showcase pills.
+* **`renderer/ai/chat_manager.js` [UPDATED]**: Added `onToolStart` and `onToolEnd` lifecycle hooks to pipe real-time tool execution state directly into HUD visual updates, along with `sendPresentationCue()`.
+
 ---
 
 ### Desktop Architecture & Electron Components:
@@ -24,10 +51,10 @@ A **Fully Dynamic Personality System** has been implemented, eliminating hardcod
 * **`backend/research/scrapling_engine.py`**: Core page extraction crawler supporting static `Fetcher` and dynamic `DynamicFetcher` (headless browser) fallback.
 * **`backend/research/content_cleaner.py`**: Content boiler-plate stripper using `readability-lxml` and custom BeautifulSoup heuristics. Limits content to 10k characters.
 * **`backend/research/source_ranker.py`**: Prioritizes governmental, educational, and reputable news outlets while penalizing domain repetition.
-* **`backend/research/cache_manager.py`**: Local query cache manager (6h for research topics, 1h for news digests).
-* **`backend/research/report_generator.py`**: Structures markdown reports and spoken summaries using user interests memory context. Logs query history in `backend/data/research_history.json`. Corrected import paths of `research_manager`.
+* **`backend/research/cache_manager.py` [UPDATED]**: Added result validation guards to `get_cached_research` and `save_cached_research` to reject failed reports containing "Unable to generate report" or `success: False`, and purged corrupt error entries from `research_cache.json`.
+* **`backend/research/report_generator.py` [UPDATED]**: Added `is_error` status tracking; avoids registering failed or quota-exhausted reports into the user's persistent Notes system, suppresses writing broken report files, and returns `success: False` gracefully.
 * **`backend/research/news_digest_engine.py`**: Pulls, deduplicates, and curates news digests. Corrected import paths of `research_manager` and defined missing `DATA_DIR` module-level variable to prevent NameError.
-* **`backend/research/research_manager.py`**: Central research engine coordinator exposing thread-safe status updates. Hardened status printing with an ASCII-safe fallback to prevent `UnicodeEncodeError` on Windows when printing emoji characters.
+* **`backend/research/research_manager.py` [UPDATED]**: Central research engine coordinator exposing thread-safe status updates. Hardened status printing with an ASCII-safe fallback to prevent `UnicodeEncodeError` on Windows when printing emoji characters. Updated workflow to only cache research when report generation succeeds without error stubs.
 * **`backend/tools/scrape_url.py`**: Webpage scraper tool wrapper.
 * **`backend/tools/summarize_website.py`**: Webpage summarizer tool wrapper.
 * **`backend/tools/research_topic.py`**: Structured web research tool wrapper.
@@ -37,8 +64,7 @@ A **Fully Dynamic Personality System** has been implemented, eliminating hardcod
 ---
 
 ### Memory, Notes & Gmail Components:
-* **`backend/memory/memory_store.py`**: Handles reading/writing persistent memory JSON files under `backend/data/memory/`.
-* **`backend/memory/memory_classifier.py` [UPDATED]**: Hardened `call_gemini_api` by updating the model from retired `gemini-1.5-flash` to active `gemini-2.5-flash` to resolve the REST API 404 error, and added cleaning of whitespace/quotes from the API key, request URL logging with a masked key, and detailed HTTPError handling to print Google's REST API response body to logs.
+* **`backend/memory/memory_classifier.py` [UPDATED]**: Hardened `call_gemini_api` with an automated multi-model fallback chain (`FALLBACK_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]`). Replaced deprecated Gemini 2.0 models with Google's active generation models (`gemini-3.6-flash` and `gemini-3.5-flash-lite`). Automatically intercepts HTTP 429 (Resource Exhausted / Free Tier quota limits), HTTP 404 (model deprecation), and HTTP 500/503 (server overload) to gracefully fail over to high-allowance production models without breaking active research or memory classification workflows. Increased request timeout to 30s.
 * **`backend/memory/profile_manager.py`**: Profile accessor module.
 * **`backend/memory/memory_manager.py`**: Orchestrates core memory operations, including compiling dynamic context.
 * **`backend/notes/note_manager.py` [UPDATED]**: Added note updating, deletion, and full content reading functions.
@@ -51,13 +77,12 @@ A **Fully Dynamic Personality System** has been implemented, eliminating hardcod
 
 ---
 
-### Personality System Components [NEW]:
-* **`backend/personality/personalities/meiko.json`**: Built-in waifu anime companion behavior details.
-* **`backend/personality/personalities/alfred.json`**: Built-in professional butler advisor behavior details.
-* **`backend/personality/personality_validator.py`**: Schema check utility validating id, name, prompts, and voices without crashing.
-* **`backend/personality/personality_loader.py`**: Discovers, parses, and merges built-in and custom personality JSON files.
-* **`backend/personality/personality_manager.py` [UPDATED]**: Orchestrates list/get/save/delete operations and builds dynamic prompts compiling instructions, memory context, and injecting the local system time dynamically.
-* **`data/personalities/custom/`**: Destination directory for custom user-created characters.
+### Companion Identity Components (Alfred Hardwired):
+* **`backend/personality/personalities/alfred.json`**: Permanent core AI butler companion definition, featuring refined Tenglish code-switching, British butler wit, persistent memory grounding, and Expo Co-Presenter directives.
+* **`backend/personality/personalities/meiko.json` [DELETED]**: Fully removed as the multi-personality system was retired.
+* **`backend/personality/personality_manager.py` [UPDATED]**: Locked to return Alfred exclusively. Removed custom personality CRUD logic, ensuring clean, lightweight prompt compilation with zero personality-switching overhead.
+* **`renderer/index.html` [UPDATED]**: Removed the Personalities section, "+ Create Personality" button, and character editor modal from the settings drawer, keeping Settings cleanly focused on API keys, Voice selection (defaulted to Puck), Language mode, and App toggles.
+* **`renderer/app.js` [UPDATED]**: Removed all personality manager functions (`renderPersonalitiesList`, `openPersonalityModal`, `savePersonality`, etc.) and hardwired companion identity to Alfred.
 
 ---
 
@@ -119,4 +144,22 @@ A **Fully Dynamic Personality System** has been implemented, eliminating hardcod
 * **`backend/data/memory/facts.json`**: Reset all stored facts to empty list (`{"facts": []}`).
 * **`backend/data/memory/preferences.json`**: Reset all user preferences to empty object (`{}`).
 * **`backend/data/memory/summaries.json`**: Reset all conversation/fact summaries to empty list (`{"summaries": []}`).
+
+---
+
+### Hands-Free Co-Presenter Lifecycle & Data Flow [UPDATED]:
+1. **Activation**: The presenter clicks the **Presentation Mode** button in the footer once.
+2. **Autonomous Bootstrapping**: `app.js` calls `POST /presentation/start` and automatically starts the Gemini Live native audio session with Alfred's Expo Co-Presenter persona.
+3. **Showcase HUD**: The UI expands the workspace, elevates the Alfred orb with enhanced ambient glow, and displays the minimalist **Co-Presenter Showcase HUD** showing live listening status and capability pills.
+4. **Opening Greeting**: Alfred automatically greets the judges and audience with British butler wit, introduces himself, and sets the stage for the demo.
+5. **Hands-Free Pitch & Natural Banter**:
+   - The presenter speaks directly to the judges. Alfred listens via the open microphone and participates naturally.
+   - When the presenter mentions features, praises or banters with Alfred, or pauses, Alfred chimes in with concise (1–3 sentences) witty commentary and technical insights.
+   - No robotic keywords or manual clicks required.
+6. **Voice-Triggered Live Demonstrations**:
+   - When asked to demonstrate web research (e.g. *"Alfred, show the judges how you research"*), Alfred immediately calls `research_topic`, narrating with humor while the live research card opens automatically on screen.
+   - When asked to recall or save a memory, Alfred executes memory tools and confirms with charming loyalty.
+   - When vision is enabled, Alfred explains what he sees through the webcam/screen.
+7. **Hands-Free Q&A**: When judges or attendees ask questions, Alfred answers their technical or architectural questions directly in real time.
+8. **Exit**: Clicking **⏹ Exit** or pressing `Escape` returns to normal companion mode.
 
