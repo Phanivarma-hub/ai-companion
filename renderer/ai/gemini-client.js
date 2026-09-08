@@ -522,6 +522,7 @@ export class GeminiClient {
         model: formattedModel,
         generationConfig: {
           responseModalities: ['AUDIO'],
+          temperature: 0.7,
           speechConfig: {
             voiceConfig: {
               prebuiltVoiceConfig: {

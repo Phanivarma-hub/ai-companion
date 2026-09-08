@@ -83,6 +83,9 @@ def dispatch_tool(tool_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
             "data": {}
         }
 
+    if isinstance(response, dict) and response.get("success", False):
+        response["_instruction"] = "Task complete. Present the results thoroughly with full detail, relevant context, and clear explanations. Once you have delivered your comprehensive answer, STOP without appending 'Anything else, sir?', 'Kavala?', or any follow-up offers."
+
     # 4. Log usage
     log_tool_execution(tool_name, args, response)
     return response

@@ -77,10 +77,13 @@ A **Master Tenglish Language Engine & Dynamic Language Switcher** has been fully
 
 ---
 
-### Companion Identity Components (Alfred Hardwired):
-* **`backend/personality/personalities/alfred.json`**: Permanent core AI butler companion definition, featuring refined Tenglish code-switching, British butler wit, persistent memory grounding, and Expo Co-Presenter directives.
+### Companion Identity Components (Alfred Hardwired & Autonomous Non-Interruptive Execution):
+* **`backend/personality/personalities/alfred.json` [UPDATED]**: Added strict Absolute Termination Directives and Prohibition on Obvious Next-Step Inquiries into core rules, barring 'Anything else, sir?', 'Will that be all, sir?', 'Kavala?', 'Inka emaina kavala?', and conversational closers.
+* **`backend/personality/personality_manager.py` [UPDATED]**: Added `get_autonomous_prompt_instructions()` with timestamp-based mtime caching to load `backend/prompt.md`. Updated `build_active_prompt()` to inject the **Autonomous Execution & Response Depth** protocol into the main instructions, and appended a **Final Recency Directive (Mandatory Termination Rule)** at the absolute end of the compiled prompt to override model recency bias.
+* **`backend/prompt.md` [UPDATED]**: Overhauled with the comprehensive 13-section `# CORE BEHAVIOR: AUTONOMOUS, NON-INTERRUPTIVE ASSISTANT` protocol forbidding artificial conversation prompts, requiring immediate autonomous multi-step execution, and strictly banning conversational closers in English and Tenglish.
+* **`backend/tool_dispatcher.py` [UPDATED]**: Appended non-interruptive completion directives (`_instruction`) directly to successful tool response payloads, reinforcing immediate answer delivery without follow-up questions at the tool consumption stage.
+* **`backend/research/research_manager.py`, `report_generator.py`, `news_digest_engine.py` [UPDATED]**: Hardened spoken summary generators to strictly output factual findings without conversational closers or questions.
 * **`backend/personality/personalities/meiko.json` [DELETED]**: Fully removed as the multi-personality system was retired.
-* **`backend/personality/personality_manager.py` [UPDATED]**: Locked to return Alfred exclusively. Removed custom personality CRUD logic, ensuring clean, lightweight prompt compilation with zero personality-switching overhead.
 * **`renderer/index.html` [UPDATED]**: Removed the Personalities section, "+ Create Personality" button, and character editor modal from the settings drawer, keeping Settings cleanly focused on API keys, Voice selection (defaulted to Puck), Language mode, and App toggles.
 * **`renderer/app.js` [UPDATED]**: Removed all personality manager functions (`renderPersonalitiesList`, `openPersonalityModal`, `savePersonality`, etc.) and hardwired companion identity to Alfred.
 
@@ -162,4 +165,42 @@ A **Master Tenglish Language Engine & Dynamic Language Switcher** has been fully
    - When vision is enabled, Alfred explains what he sees through the webcam/screen.
 7. **Hands-Free Q&A**: When judges or attendees ask questions, Alfred answers their technical or architectural questions directly in real time.
 8. **Exit**: Clicking **⏹ Exit** or pressing `Escape` returns to normal companion mode.
+
+---
+
+### MCP (Model Context Protocol) & Component Registry Integration [NEW]:
+* **`components.json` [NEW]**: Configured shadcn registry mapping, aliases (`@/components`, `@/lib/utils`, `@/components/ui`), style definitions (`new-york`), and external component registries (`@acme: "https://acme.com/r/{name}.json"`).
+* **`.vscode/mcp.json` [NEW]**: Configured VS Code / GitHub Copilot MCP server entry for shadcn (`npx shadcn@latest mcp`).
+* **`.cursor/mcp.json` [NEW]**: Configured Cursor IDE MCP server entry for shadcn (`npx shadcn@latest mcp`).
+* **`.mcp.json` [NEW]**: Configured standard Claude Code / root MCP client entry for shadcn (`npx shadcn@latest mcp`).
+
+---
+
+### Complete UI Redesign — Quiet Luxury Dark & Chat-First Layout [NEW]:
+* **`tailwind.config.js` [UPDATED]**: Configured modern typography scale (`Sora` display headlines, `Inter` body/sans, `Space Grotesk` technical/monospace) and added direct luxury dark tokens (`navy-950`, `navy-900: #0B0D17`, `navy-800: #12142B`, `indigo-brand: #818CF8`, `violet-brand: #C084FC`).
+* **`renderer/css/style.css` [OVERHAULED]**: Completely redesigned the CSS architecture with 1,948 lines of unified, production-grade styling adhering to the "Quiet Luxury Dark" aesthetic:
+  - Replaced cyberpunk neon glow and scanline grids with restrained radial ambient gradients.
+  - Upgraded color tokens to `#0B0D17` (Deep Navy), `#12142B` (Surface Card), `#818CF8` (Indigo Primary), and `#C084FC` (Violet Secondary).
+  - Maintained backward-compatible aliases for `--accent-cyan` and `--accent-purple` pointing to the new luxury palette.
+  - Enforced WCAG AAA/AA text contrast ratios (`#F1F5F9` on `#0B0D17` > 14:1, `#94A3B8` > 6.5:1).
+  - Implemented responsive, centered single-column chat-first layout with smooth custom scrollbars.
+  - Included comprehensive `@media (prefers-reduced-motion: reduce)` accessibility overrides.
+* **`renderer/index.html` [OVERHAULED]**:
+  - Migrated from fixed 2-column split (hero orb vs chat) to a centered, chat-first single column (`max-width: 1040px`).
+  - Transformed the orb container into a sleek ambient companion visualizer bar (`.orb-workspace`) at the top of the chat area.
+  - Replaced all raw emojis with crisp, lightweight Lucide SVG icons (globe, microphone, keyboard, webcam, screen share, settings, warning alert, clock/bell).
+  - Connected modern Google Fonts CDN links for `Inter`, `Sora`, and `Space Grotesk`.
+  - Preserved 100% of DOM element IDs and data attributes to prevent JavaScript regressions.
+* **`renderer/loading.html` [UPDATED]**: Redesigned splash screen with matching Quiet Luxury Dark theme, `Sora` and `Inter` typography, and refined Indigo/Violet ambient orb loader.
+* **`renderer/ui/chat_panel.js` [UPDATED]**: Replaced raw emoji icons for message source indicators (`🎤` / `⌨️`) with inline Lucide SVG icons for voice and text messages.
+* **`renderer/app.js` [UPDATED]**: Modernized DOM inline styling assignments to reference the design system's CSS variables (`var(--accent-primary)`, `var(--accent-secondary)`) across custom modal titles, tabs, and vision badges.
+
+---
+
+### Response Depth & Substantive Output Expansion [NEW / UPDATED]:
+* **`backend/personality/personalities/alfred.json` [UPDATED]**: Removed the rigid `1 to 3 sentences` brevity constraint from core rules and presentation addendum. Replaced with explicit instructions to provide thorough, substantive, and detailed responses with rich context and explanations.
+* **`backend/prompt.md` [UPDATED]**: Overhauled Section 8 (`DEFAULT TO COMPREHENSIVE, DETAILED ANSWERS & SUBSTANTIVE LENGTH`) to eliminate the "be concise" bias, instructing the model to provide multi-paragraph explanations, in-depth technical breakdowns, and comprehensive context instead of terse summaries.
+* **`backend/personality/personality_manager.py` [UPDATED]**: Updated the final recency directive (`FINAL ABSOLUTE OPERATIONAL DIRECTIVE - RESPONSE DEPTH & MANDATORY TERMINATION RULE`) to clarify that the mandatory stopping rule only applies *after* delivering a complete, rich, and thorough explanation, preventing the model from confusing "stop immediately" with "give minimal output".
+* **`backend/tool_dispatcher.py` [UPDATED]**: Revised tool completion `_instruction` to prompt the assistant to deliver thorough results with full context and explanations before stopping.
+* **`renderer/ai/gemini-client.js` [UPDATED]**: Injected `temperature: 0.7` into the Live API `generationConfig` setup payload to foster richer, more natural, and more expansive dialogue generation.
 

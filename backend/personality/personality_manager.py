@@ -74,6 +74,27 @@ def get_tenglish_instructions() -> str:
             _TENGLISH_CACHE = ""
     return _TENGLISH_CACHE
 
+_AUTONOMOUS_PROMPT_CACHE = None
+_AUTONOMOUS_PROMPT_MTIME = 0
+
+def get_autonomous_prompt_instructions() -> str:
+    """Loads and caches the contents of backend/prompt.md with mtime auto-reload."""
+    global _AUTONOMOUS_PROMPT_CACHE, _AUTONOMOUS_PROMPT_MTIME
+    prompt_path = Path(__file__).resolve().parent.parent / "prompt.md"
+    if not prompt_path.exists():
+        return ""
+    try:
+        mtime = prompt_path.stat().st_mtime
+        if _AUTONOMOUS_PROMPT_CACHE is None or mtime > _AUTONOMOUS_PROMPT_MTIME:
+            with open(prompt_path, "r", encoding="utf-8") as f:
+                _AUTONOMOUS_PROMPT_CACHE = f.read().strip()
+            _AUTONOMOUS_PROMPT_MTIME = mtime
+    except Exception as e:
+        print(f"[!] Error reading prompt.md: {e}")
+        if _AUTONOMOUS_PROMPT_CACHE is None:
+            _AUTONOMOUS_PROMPT_CACHE = ""
+    return _AUTONOMOUS_PROMPT_CACHE
+
 def get_active_language() -> str:
     """Returns the active language: 'tenglish' or 'english'."""
     from config import config_manager
@@ -132,10 +153,14 @@ def build_active_prompt(override_lang: str = None) -> str:
             "================================================================================\n\n"
         )
         
+    autonomous_instructions = get_autonomous_prompt_instructions()
+    autonomous_section = f"\n{autonomous_instructions}\n\n" if autonomous_instructions else "\n"
+
     final_prompt = (
         f"{top_header}"
         f"{active_personality.get('system_prompt', '')}\n\n"
-        f"{active_personality.get('rules', '')}\n\n"
+        f"{active_personality.get('rules', '')}\n"
+        f"{autonomous_section}"
         f"Current system date and time: {now_str}\n\n"
         f"User Memory:\n{memory_context_str}\n"
     )
@@ -180,12 +205,6 @@ def build_active_prompt(override_lang: str = None) -> str:
                 "Do NOT speak pure English to the judges or audience. Introduce yourself and answer all judge questions in charismatic butler Tenglish.\n"
                 "Explain features in Tenglish using Romanized script, keeping technical terms in English.\n"
             )
-
-        # Final bookend reinforcement
-        final_prompt += (
-            "\nFINAL REINFORCEMENT: Under NO circumstances should you switch to pure English when addressed in English. "
-            "You are Alfred, speaking charismatic, polite, witty TENGLISH at all times.\n"
-        )
     else:
         final_prompt += (
             "\n\n==================== MASTER LANGUAGE INSTRUCTION: ENGLISH ====================\n"
@@ -193,5 +212,21 @@ def build_active_prompt(override_lang: str = None) -> str:
             "Converse naturally and articulately in standard English for all dialogue, responses, and captions.\n"
             "==============================================================================\n"
         )
+
+    # Final Recency Directive: Absolute Non-Interruptive & Stopping Enforcement
+    final_prompt += (
+        "\n\n================================================================================\n"
+        "FINAL ABSOLUTE OPERATIONAL DIRECTIVE - RESPONSE DEPTH & MANDATORY TERMINATION RULE:\n"
+        "1. RESPONSE DEPTH FIRST: Provide a rich, thorough, and comprehensive answer with complete detail, clear explanations, context, and background. Do NOT artificially truncate answers or give short 1-2 sentence replies.\n"
+        "2. Once you have delivered your complete, detailed answer, STOP IMMEDIATELY.\n"
+        "3. UNDER NO CIRCUMSTANCES should you ask or append any conversational closers, offers, or questions such as:\n"
+        "   - 'Anything else, sir?' / 'Will that be all, sir?'\n"
+        "   - 'Kavala?' / 'Inka emaina kavala?' / 'Cheppandi, inka emaina kavala?'\n"
+        "   - 'Would you like me to elaborate / check / continue?'\n"
+        "   - 'Do you want me to check?' / 'Inka check cheyyala?'\n"
+        "   - 'Let me know if you need anything else.'\n"
+        "4. A completed answer requires NO follow-up question. Do NOT force another conversational turn. DELIVER YOUR THOROUGH, SUBSTANTIVE EXPLANATION, THEN REMAIN COMPLETELY SILENT.\n"
+        "================================================================================\n"
+    )
 
     return final_prompt

@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Meiko - Realtime AI Voice Companion</title>
   <link rel="stylesheet" href="css/style.css">
-  <!-- Modern Font from Google Fonts -->
+  <!-- Modern Google Fonts: Sora, Inter, Space Grotesk -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Sora:wght@400;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <!-- Marked Markdown Parser CDN -->
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <!-- Redirect console logs and errors to the main process if running in Electron -->
@@ -51,20 +51,22 @@
         <span class="logo-symbol">✦</span>
         <span class="logo-text">MEIKO</span>
       </div>
-      <div class="header-status-group" style="display: flex; gap: 10px; align-items: center;">
+      <div class="header-status-group">
         <!-- Language Switcher Pill -->
         <div class="lang-toggle-pill" id="header-lang-toggle" title="Switch Language (Tenglish / English)">
-          <span class="lang-pill-icon">🌐</span>
+          <span class="lang-pill-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          </span>
           <button type="button" class="lang-pill-btn active" id="lang-btn-tenglish" data-lang="tenglish">TENGLISH</button>
           <span class="lang-pill-sep">/</span>
           <button type="button" class="lang-pill-btn" id="lang-btn-english" data-lang="english">ENG</button>
         </div>
-        <div class="status-badge" id="mic-status-badge" style="display: none; background: rgba(0, 245, 255, 0.1); color: var(--accent-cyan); border-color: rgba(0, 245, 255, 0.2);">
-          <span class="status-dot" id="mic-activity-dot" style="background: var(--accent-cyan); transition: all 0.05s ease;"></span>
+        <div class="status-badge" id="mic-status-badge" style="display: none;">
+          <span class="status-dot" id="mic-activity-dot"></span>
           <span class="status-label">Mic Streaming</span>
         </div>
-        <div class="status-badge" id="vision-status-badge" style="display: none; background: rgba(171, 71, 188, 0.12); color: #e085ff; border-color: rgba(171, 71, 188, 0.3);">
-          <span class="status-dot" id="vision-activity-dot" style="background: #e085ff; transition: all 0.08s ease;"></span>
+        <div class="status-badge" id="vision-status-badge" style="display: none;">
+          <span class="status-dot" id="vision-activity-dot"></span>
           <span class="status-label" id="vision-status-label">Webcam Active</span>
         </div>
         <div class="status-badge disconnected" id="connection-status">
@@ -76,30 +78,36 @@
 
     <!-- Setup Warning Banner (hidden by default) -->
     <div class="setup-warning-banner hidden" id="setup-warning-banner">
-      <span>⚠ Setup Required: Missing API configuration keys. Affected features are disabled.</span>
+      <span>Setup Required: Missing API configuration keys. Affected features are disabled.</span>
       <button class="banner-settings-btn" id="banner-settings-btn">Configure Keys</button>
     </div>
 
-    <!-- Main Content Area -->
+    <!-- Main Content Area (Centered Chat-First Layout) -->
     <main class="app-main">
-      <!-- Orb Section -->
-      <div class="orb-workspace" style="padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center;">
-        <div id="orb-mount-root" style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;"></div>
-        <div class="companion-status" id="companion-status-text" style="display: none;">Click "Start Session" to begin</div>
+      <!-- Ambient Companion Status & Orb Header -->
+      <div class="orb-workspace">
+        <div id="orb-mount-root" style="width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"></div>
+        <div class="companion-status" id="companion-status-text" style="display: block;">Click "Start Session" to begin</div>
       </div>
 
-      <!-- Live Transcripts and Unified Conversation Panel -->
+      <!-- Live Conversation Panel -->
       <div class="console-panel chat-interface-panel">
-        <div class="panel-header tabs-header" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 24px; min-height: 60px;">
-          <div class="panel-tabs" style="display: flex; gap: 10px;">
-            <button class="panel-tab-btn active" id="tab-btn-chat" style="background: transparent; border: none; color: var(--accent-cyan); font-family: var(--font-display); font-size: 0.9rem; font-weight: 700; letter-spacing: 1px; cursor: pointer; padding: 8px 16px; border-bottom: 2px solid var(--accent-cyan); transition: all 0.3s ease;">CHAT</button>
-            <button class="panel-tab-btn" id="tab-btn-notes" style="background: transparent; border: none; color: var(--text-secondary); font-family: var(--font-display); font-size: 0.9rem; font-weight: 700; letter-spacing: 1px; cursor: pointer; padding: 8px 16px; border-bottom: 2px solid transparent; transition: all 0.3s ease;">NOTES & REMINDERS</button>
+        <div class="panel-header tabs-header">
+          <div class="panel-tabs">
+            <button class="panel-tab-btn active" id="tab-btn-chat">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span>CONVERSATION</span>
+            </button>
+            <button class="panel-tab-btn" id="tab-btn-notes">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <span>NOTES & REMINDERS</span>
+            </button>
           </div>
           <button class="clear-btn" id="clear-logs-btn">Clear Chat</button>
         </div>
         
         <!-- Tab Content 1: Chat -->
-        <div class="tab-content-wrapper active" id="tab-content-chat" style="display: flex; flex-direction: column; flex: 1; min-height: 0;">
+        <div class="tab-content-wrapper active" id="tab-content-chat">
           <!-- Conversation Message Area -->
           <div class="chat-messages" id="chat-messages">
             <!-- Chat messages render dynamically here -->
@@ -108,11 +116,11 @@
           <!-- Debug logs container (hidden by default, toggled via settings) -->
           <div class="developer-logs-panel hidden" id="developer-logs-panel">
             <div class="dev-logs-header">DEVELOPER LOGS</div>
-            <div class="developer-hud hidden" id="developer-hud" style="display: flex; gap: 15px; padding: 10px 15px; background: rgba(255, 255, 255, 0.02); border-bottom: 1px solid var(--border-light); font-size: 0.8rem; color: var(--text-secondary); flex-wrap: wrap;">
-              <div>Personality: <span id="hud-personality" style="color: var(--accent-cyan); font-weight: 600;">Meiko</span></div>
-              <div>Voice: <span id="hud-voice" style="color: var(--accent-purple); font-weight: 600;">Aoede</span></div>
-              <div>Prompt Size: <span id="hud-prompt-size" style="font-family: monospace; color: var(--text-primary);">0 chars</span></div>
-              <div>Memory Entries: <span id="hud-memory-entries" style="font-family: monospace; color: var(--text-primary);">0</span></div>
+            <div class="developer-hud hidden" id="developer-hud">
+              <div>Personality: <span id="hud-personality" style="color: var(--accent-primary); font-weight: 600;">Meiko</span></div>
+              <div>Voice: <span id="hud-voice" style="color: var(--accent-secondary); font-weight: 600;">Puck</span></div>
+              <div>Prompt Size: <span id="hud-prompt-size" style="font-family: var(--font-mono); color: var(--text-primary);">0 chars</span></div>
+              <div>Memory Entries: <span id="hud-memory-entries" style="font-family: var(--font-mono); color: var(--text-primary);">0</span></div>
             </div>
             <div class="log-output" id="log-output">
               <div class="log-entry system-entry">System ready. Enable Debug Mode in Settings to view console logs.</div>
@@ -121,43 +129,41 @@
 
           <!-- Multiline Input Box Area -->
           <div class="chat-input-area">
-            <textarea id="chat-textarea" placeholder="Type a message..." rows="1" autocomplete="off"></textarea>
+            <textarea id="chat-textarea" placeholder="Type a message to Meiko..." rows="1" autocomplete="off"></textarea>
             <div class="input-actions">
               <button class="chat-btn send-chat-btn" id="chat-send-btn" title="Send Message">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
               </button>
               <button class="chat-btn mic-chat-btn" id="chat-mic-btn" title="Mute Microphone">
-                <svg id="chat-mic-icon-unmuted" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-                <svg id="chat-mic-icon-muted" class="hidden" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v1.7a7 7 0 0 0 12 5.06"/><path d="M9.19 3.54A3 3 0 0 1 15 5v3.45"/><path d="M10.38 10.38A3 3 0 0 0 12 12v0a3 3 0 0 0 1.62-.48"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                <svg id="chat-mic-icon-unmuted" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
+                <svg id="chat-mic-icon-muted" class="hidden" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v1.7a7 7 0 0 0 12 5.06"/><path d="M9.19 3.54A3 3 0 0 1 15 5v3.45"/><path d="M10.38 10.38A3 3 0 0 0 12 12v0a3 3 0 0 0 1.62-.48"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
               </button>
             </div>
           </div>
         </div>
 
         <!-- Tab Content 2: Notes & Reminders -->
-        <div class="tab-content-wrapper hidden" id="tab-content-notes" style="display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 20px;">
-          <div class="notes-reminders-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; height: 100%; min-height: 0;">
+        <div class="tab-content-wrapper hidden" id="tab-content-notes" style="padding: 16px;">
+          <div class="notes-reminders-grid">
             <!-- Notes Section -->
-            <div class="notes-column" style="display: flex; flex-direction: column; height: 100%; min-height: 0; background: rgba(10, 12, 22, 0.2); border: 1px solid var(--border-light); border-radius: 16px; padding: 15px;">
+            <div class="notes-column">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                <h4 style="font-family: var(--font-display); font-size: 0.95rem; font-weight: 700; letter-spacing: 1px; color: var(--accent-cyan);">MY NOTES</h4>
-                <button id="add-note-btn-trigger" style="background: rgba(0, 245, 255, 0.08); border: 1px solid rgba(0, 245, 255, 0.2); color: var(--accent-cyan); padding: 5px 12px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease;">+ New Note</button>
+                <h4 style="font-family: var(--font-display); font-size: 0.88rem; font-weight: 700; letter-spacing: 0.8px; color: var(--accent-primary);">SAVED NOTES</h4>
+                <button id="add-note-btn-trigger" style="background: rgba(129, 140, 248, 0.1); border: 1px solid rgba(129, 140, 248, 0.25); color: var(--accent-primary); padding: 5px 12px; border-radius: var(--radius-sm); font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease;">+ New Note</button>
               </div>
-              <input type="text" id="notes-search-box" placeholder="Search notes..." style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 8px 12px; color: var(--text-primary); font-size: 0.85rem; margin-bottom: 12px;">
+              <input type="text" id="notes-search-box" placeholder="Search notes..." style="width: 100%; background: var(--bg-input); border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 8px 12px; color: var(--text-primary); font-size: 0.85rem; margin-bottom: 12px; outline: none;">
               <div id="notes-list-container" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px;">
-                <!-- Dynamically filled -->
                 <div style="text-align: center; color: var(--text-dim); margin-top: 30px; font-size: 0.85rem;">No notes saved yet.</div>
               </div>
             </div>
 
             <!-- Reminders Section -->
-            <div class="reminders-column" style="display: flex; flex-direction: column; height: 100%; min-height: 0; background: rgba(10, 12, 22, 0.2); border: 1px solid var(--border-light); border-radius: 16px; padding: 15px;">
+            <div class="reminders-column">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                <h4 style="font-family: var(--font-display); font-size: 0.95rem; font-weight: 700; letter-spacing: 1px; color: var(--accent-purple);">REMINDERS</h4>
-                <button id="add-reminder-btn-trigger" style="background: rgba(171, 71, 188, 0.08); border: 1px solid rgba(171, 71, 188, 0.2); color: var(--accent-purple); padding: 5px 12px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease;">+ Add Reminder</button>
+                <h4 style="font-family: var(--font-display); font-size: 0.88rem; font-weight: 700; letter-spacing: 0.8px; color: var(--accent-secondary);">ACTIVE REMINDERS</h4>
+                <button id="add-reminder-btn-trigger" style="background: rgba(192, 132, 252, 0.1); border: 1px solid rgba(192, 132, 252, 0.25); color: var(--accent-secondary); padding: 5px 12px; border-radius: var(--radius-sm); font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease;">+ Add Reminder</button>
               </div>
               <div id="reminders-list-container" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px;">
-                <!-- Dynamically filled -->
                 <div style="text-align: center; color: var(--text-dim); margin-top: 30px; font-size: 0.85rem;">No active reminders.</div>
               </div>
             </div>
@@ -169,23 +175,23 @@
     <!-- Bottom Controls Bar -->
     <footer class="app-footer">
       <button class="control-btn settings-toggle-btn" id="settings-btn" title="Open Settings">
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
       
       <button class="action-btn start-session-btn" id="session-btn">
-        <span class="btn-icon">🎙️</span>
+        <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
         <span class="btn-text" id="session-btn-text">Start Session</span>
       </button>
 
       <button class="control-btn vision-btn" id="webcam-btn" disabled title="Toggle Webcam">
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
           <circle cx="12" cy="13" r="3"/>
         </svg>
       </button>
 
       <button class="control-btn vision-btn" id="screenshare-btn" disabled title="Toggle Screen Share">
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect width="20" height="14" x="2" y="3" rx="2"/>
           <line x1="8" x2="16" y1="21" y2="21"/>
           <line x1="12" x2="12" y1="17" y2="21"/>
@@ -193,7 +199,7 @@
       </button>
 
       <button class="control-btn presentation-btn" id="presentation-btn" title="Presentation Mode">
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
           <path d="M10 9l5 3-5 3V9z"/>
           <line x1="8" y1="21" x2="16" y2="21"/>
@@ -202,8 +208,8 @@
       </button>
 
       <button class="control-btn mute-btn" id="mute-btn" disabled title="Mute Microphone">
-        <svg id="mic-icon-unmuted" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-        <svg id="mic-icon-muted" class="hidden" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v1.7a7 7 0 0 0 12 5.06"/><path d="M9.19 3.54A3 3 0 0 1 15 5v3.45"/><path d="M10.38 10.38A3 3 0 0 0 12 12v0a3 3 0 0 0 1.62-.48"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+        <svg id="mic-icon-unmuted" xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
+        <svg id="mic-icon-muted" class="hidden" xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v1.7a7 7 0 0 0 12 5.06"/><path d="M9.19 3.54A3 3 0 0 1 15 5v3.45"/><path d="M10.38 10.38A3 3 0 0 0 12 12v0a3 3 0 0 0 1.62-.48"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
       </button>
     </footer>
 
@@ -221,7 +227,9 @@
           <label for="settings-api-key">Gemini API Key</label>
           <div class="input-with-button-row">
             <input type="password" id="settings-api-key" placeholder="Enter Gemini API Key..." autocomplete="off">
-            <button type="button" class="icon-toggle-btn" id="toggle-gemini-visibility" title="Toggle Visibility">👁</button>
+            <button type="button" class="icon-toggle-btn" id="toggle-gemini-visibility" title="Toggle Visibility">
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
             <button type="button" class="test-key-btn" id="test-gemini-btn">Test</button>
           </div>
           <div class="key-status-indicator" id="gemini-status-indicator"></div>
@@ -231,7 +239,9 @@
           <label for="settings-serper-key">Serper API Key</label>
           <div class="input-with-button-row">
             <input type="password" id="settings-serper-key" placeholder="Enter Serper API Key..." autocomplete="off">
-            <button type="button" class="icon-toggle-btn" id="toggle-serper-visibility" title="Toggle Visibility">👁</button>
+            <button type="button" class="icon-toggle-btn" id="toggle-serper-visibility" title="Toggle Visibility">
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
             <button type="button" class="test-key-btn" id="test-serper-btn">Test</button>
           </div>
           <div class="key-status-indicator" id="serper-status-indicator"></div>
@@ -242,14 +252,16 @@
 
         <div class="settings-group">
           <label for="settings-google-client-id">Google Client ID</label>
-          <input type="text" id="settings-google-client-id" placeholder="Enter Client ID..." autocomplete="off" style="width: 100%; box-sizing: border-box; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary);">
+          <input type="text" id="settings-google-client-id" placeholder="Enter Client ID..." autocomplete="off">
         </div>
 
         <div class="settings-group">
           <label for="settings-google-client-secret">Google Client Secret</label>
           <div class="input-with-button-row">
             <input type="password" id="settings-google-client-secret" placeholder="Enter Client Secret..." autocomplete="off">
-            <button type="button" class="icon-toggle-btn" id="toggle-google-secret-visibility" title="Toggle Visibility">👁</button>
+            <button type="button" class="icon-toggle-btn" id="toggle-google-secret-visibility" title="Toggle Visibility">
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
           </div>
         </div>
 
@@ -270,12 +282,10 @@
             <option value="tenglish" selected>Tenglish (Telugu + English - Default)</option>
             <option value="english">English</option>
           </select>
-          <div class="settings-hint" style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 4px;">
+          <div class="settings-hint">
             Tenglish follows natural Telugu-English conversational code-switching.
           </div>
         </div>
-
-
 
         <!-- Chat Settings Switches -->
         <div class="settings-divider">App Toggles</div>
@@ -355,24 +365,24 @@
 
         <!-- Google OAuth Auth Status -->
         <div class="settings-divider">Google Account</div>
-        <div class="settings-group" style="gap: 12px; margin-bottom: 15px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem;">
+        <div class="settings-group" style="gap: 10px; margin-bottom: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.88rem;">
             <span style="color: var(--text-secondary);">Status:</span>
-            <span id="google-status-label" style="font-weight: 600; color: #ef4444; transition: color 0.3s ease;">Not Connected</span>
+            <span id="google-status-label" style="font-weight: 600; color: var(--status-error); transition: color 0.3s ease;">Not Connected</span>
           </div>
-          <div id="google-email-container" style="display: none; justify-content: space-between; align-items: center; font-size: 0.9rem;">
+          <div id="google-email-container" style="display: none; justify-content: space-between; align-items: center; font-size: 0.88rem;">
             <span style="color: var(--text-secondary);">Email:</span>
-            <span id="google-email-label" style="font-weight: 600; color: var(--accent-cyan);">example@gmail.com</span>
+            <span id="google-email-label" style="font-weight: 600; color: var(--accent-primary);">example@gmail.com</span>
           </div>
-          <div style="display: flex; gap: 10px; margin-top: 5px;">
-            <button id="google-connect-btn" type="button" class="save-settings-btn" style="flex: 1; margin: 0; background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-purple) 100%); color: #000; border: none; font-weight: 600; height: 38px; display: flex; align-items: center; justify-content: center;">Connect Gmail</button>
-            <button id="google-disconnect-btn" type="button" class="save-settings-btn" style="flex: 1; margin: 0; display: none; background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.2); color: #ef4444; font-weight: 600; height: 38px; align-items: center; justify-content: center;">Disconnect</button>
+          <div style="display: flex; gap: 8px; margin-top: 4px;">
+            <button id="google-connect-btn" type="button" class="save-settings-btn" style="flex: 1; margin: 0; height: 36px; display: flex; align-items: center; justify-content: center;">Connect Gmail</button>
+            <button id="google-disconnect-btn" type="button" class="save-settings-btn" style="flex: 1; margin: 0; display: none; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.25); color: #EF4444; height: 36px; align-items: center; justify-content: center;">Disconnect</button>
           </div>
         </div>
 
         <!-- Developer Mode Source Info -->
-        <div id="developer-config-source" style="display: none; font-size: 0.75rem; color: var(--text-dim); text-align: center; margin-bottom: 15px; border-top: 1px dashed var(--border-light); padding-top: 10px;">
-          Configuration Source: <span id="config-source-label" style="font-family: monospace; color: var(--accent-cyan);">settings.json</span>
+        <div id="developer-config-source" style="display: none; font-size: 0.72rem; color: var(--text-dim); text-align: center; margin-bottom: 12px; border-top: 1px dashed var(--border-light); padding-top: 8px;">
+          Configuration Source: <span id="config-source-label" style="font-family: var(--font-mono); color: var(--accent-primary);">settings.json</span>
         </div>
 
         <button class="save-settings-btn" id="save-settings-btn" style="width: 100%;">Save Configurations</button>
@@ -385,36 +395,38 @@
   <!-- Tool Confirmation Modal -->
   <div class="tool-modal-backdrop" id="tool-modal-backdrop">
     <div class="tool-modal" id="tool-modal" role="dialog" aria-modal="true" aria-labelledby="tool-modal-title">
-      <div class="tool-modal-icon" id="tool-modal-icon">⚠️</div>
+      <div class="tool-modal-icon" id="tool-modal-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--status-warning)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </div>
       <h2 class="tool-modal-title" id="tool-modal-title">Confirm Action</h2>
       <p class="tool-modal-body" id="tool-modal-body">Are you sure you want to perform this action?</p>
       <div class="tool-modal-detail" id="tool-modal-detail"></div>
       
       <!-- Fully Editable Email Draft Fields -->
-      <div id="email-edit-fields" style="display: none; width: 100%; flex-direction: column; gap: 12px; margin-top: 10px;">
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="email-to" style="align-self: flex-start; font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">To:</label>
-          <input type="text" id="email-to" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem;">
+      <div id="email-edit-fields" style="display: none; width: 100%; flex-direction: column; gap: 10px; margin-top: 8px;">
+        <div class="settings-group" style="width: 100%;">
+          <label for="email-to">To:</label>
+          <input type="text" id="email-to">
         </div>
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="email-subject" style="align-self: flex-start; font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Subject:</label>
-          <input type="text" id="email-subject" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem;">
+        <div class="settings-group" style="width: 100%;">
+          <label for="email-subject">Subject:</label>
+          <input type="text" id="email-subject">
         </div>
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="email-body" style="align-self: flex-start; font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Body:</label>
-          <textarea id="email-body" rows="6" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px 14px; color: var(--text-primary); font-family: var(--font-sans); font-size: 0.9rem; resize: vertical; line-height: 1.5;"></textarea>
+        <div class="settings-group" style="width: 100%;">
+          <label for="email-body">Body:</label>
+          <textarea id="email-body" rows="5" style="width: 100%; background: var(--bg-input); border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 9px 12px; color: var(--text-primary); font-family: var(--font-sans); font-size: 0.88rem; resize: vertical; line-height: 1.5; outline: none;"></textarea>
         </div>
       </div>
 
       <!-- Fully Editable WhatsApp Draft Fields -->
-      <div id="whatsapp-edit-fields" style="display: none; width: 100%; flex-direction: column; gap: 12px; margin-top: 10px;">
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="whatsapp-contact" style="align-self: flex-start; font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Contact:</label>
-          <input type="text" id="whatsapp-contact" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 8px 12px; color: var(--text-primary); font-size: 0.9rem;">
+      <div id="whatsapp-edit-fields" style="display: none; width: 100%; flex-direction: column; gap: 10px; margin-top: 8px;">
+        <div class="settings-group" style="width: 100%;">
+          <label for="whatsapp-contact">Contact:</label>
+          <input type="text" id="whatsapp-contact">
         </div>
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="whatsapp-message" style="align-self: flex-start; font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Message:</label>
-          <textarea id="whatsapp-message" rows="4" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px 14px; color: var(--text-primary); font-family: var(--font-sans); font-size: 0.9rem; resize: vertical; line-height: 1.5;"></textarea>
+        <div class="settings-group" style="width: 100%;">
+          <label for="whatsapp-message">Message:</label>
+          <textarea id="whatsapp-message" rows="4" style="width: 100%; background: var(--bg-input); border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 9px 12px; color: var(--text-primary); font-family: var(--font-sans); font-size: 0.88rem; resize: vertical; line-height: 1.5; outline: none;"></textarea>
         </div>
       </div>
 
@@ -425,58 +437,58 @@
     </div>
   </div>
 
-
-
   <!-- Note Editor Modal -->
   <div class="tool-modal-backdrop" id="note-modal-backdrop">
-    <div class="tool-modal" id="note-modal" style="width: 600px; max-width: 95%; max-height: 90vh; overflow-y: auto; text-align: left;">
-      <h2 class="tool-modal-title" id="note-modal-title" style="margin-bottom: 15px;">Edit Note</h2>
+    <div class="tool-modal" id="note-modal" style="width: 560px; max-width: 95%; max-height: 90vh; overflow-y: auto; text-align: left; align-items: stretch;">
+      <h2 class="tool-modal-title" id="note-modal-title" style="margin-bottom: 12px; text-align: left;">Edit Note</h2>
       <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
         <input type="hidden" id="note-form-filename">
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="note-title-input" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Title</label>
-          <input type="text" id="note-title-input" placeholder="Note Title (e.g. Ideas for Next App)" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary);">
+        <div class="settings-group">
+          <label for="note-title-input">Title</label>
+          <input type="text" id="note-title-input" placeholder="Note Title">
         </div>
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="note-content-input" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Content (Markdown supported)</label>
-          <textarea id="note-content-input" rows="12" placeholder="Write your note here..." style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary); font-family: var(--font-sans); resize: vertical;"></textarea>
+        <div class="settings-group">
+          <label for="note-content-input">Content (Markdown supported)</label>
+          <textarea id="note-content-input" rows="10" placeholder="Write your note here..." style="width: 100%; background: var(--bg-input); border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 10px; color: var(--text-primary); font-family: var(--font-sans); resize: vertical; outline: none;"></textarea>
         </div>
       </div>
-      <div class="tool-modal-actions" style="margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px;">
-        <button class="tool-modal-btn cancel" id="note-modal-cancel" style="padding: 10px 20px;">Cancel</button>
-        <button class="tool-modal-btn confirm" id="note-modal-save" style="padding: 10px 20px;">Save Note</button>
+      <div class="tool-modal-actions" style="margin-top: 14px; justify-content: flex-end;">
+        <button class="tool-modal-btn cancel" id="note-modal-cancel" style="flex: 0 0 100px;">Cancel</button>
+        <button class="tool-modal-btn confirm" id="note-modal-save" style="flex: 0 0 110px;">Save Note</button>
       </div>
     </div>
   </div>
 
   <!-- Reminder Scheduler Modal -->
   <div class="tool-modal-backdrop" id="reminder-modal-backdrop">
-    <div class="tool-modal" id="reminder-modal" style="width: 450px; max-width: 95%; text-align: left;">
-      <h2 class="tool-modal-title" style="margin-bottom: 15px;">Schedule Reminder</h2>
+    <div class="tool-modal" id="reminder-modal" style="width: 420px; max-width: 95%; text-align: left; align-items: stretch;">
+      <h2 class="tool-modal-title" style="margin-bottom: 12px; text-align: left;">Schedule Reminder</h2>
       <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="reminder-time-input" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Date & Time</label>
-          <input type="datetime-local" id="reminder-time-input" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary); font-family: inherit;">
+        <div class="settings-group">
+          <label for="reminder-time-input">Date & Time</label>
+          <input type="datetime-local" id="reminder-time-input">
         </div>
-        <div class="settings-group" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
-          <label for="reminder-note-input" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Reminder Message</label>
-          <input type="text" id="reminder-note-input" placeholder="What should I remind you?" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; color: var(--text-primary);">
+        <div class="settings-group">
+          <label for="reminder-note-input">Reminder Message</label>
+          <input type="text" id="reminder-note-input" placeholder="What should I remind you?">
         </div>
       </div>
-      <div class="tool-modal-actions" style="margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px;">
-        <button class="tool-modal-btn cancel" id="reminder-modal-cancel" style="padding: 10px 20px;">Cancel</button>
-        <button class="tool-modal-btn confirm" id="reminder-modal-save" style="padding: 10px 20px;">Schedule</button>
+      <div class="tool-modal-actions" style="margin-top: 14px; justify-content: flex-end;">
+        <button class="tool-modal-btn cancel" id="reminder-modal-cancel" style="flex: 0 0 100px;">Cancel</button>
+        <button class="tool-modal-btn confirm" id="reminder-modal-save" style="flex: 0 0 110px;">Schedule</button>
       </div>
     </div>
   </div>
 
   <!-- Triggered Reminder Alert Modal -->
   <div class="tool-modal-backdrop" id="triggered-reminder-backdrop">
-    <div class="tool-modal triggered-reminder-modal" style="width: 400px; max-width: 95%; text-align: center; border: 2px solid var(--accent-cyan); box-shadow: 0 0 30px rgba(0, 245, 255, 0.25);">
-      <div class="reminder-alert-icon" style="font-size: 3rem; margin-bottom: 15px; animation: bounce 1s infinite alternate;">⏰</div>
-      <h2 style="font-family: var(--font-display); font-size: 1.6rem; color: var(--accent-cyan); margin-bottom: 10px; letter-spacing: 1px;">REMINDER!</h2>
-      <p id="triggered-reminder-text" style="color: var(--text-primary); font-size: 1.1rem; line-height: 1.6; margin-bottom: 25px; font-weight: 600; padding: 0 10px;"></p>
-      <button class="save-settings-btn" id="triggered-reminder-dismiss" style="width: 100%; height: 45px; font-weight: 700; background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-purple) 100%); color: #000; border: none;">Dismiss Reminder</button>
+    <div class="tool-modal triggered-reminder-modal" style="width: 380px; max-width: 95%; text-align: center; border: 1px solid var(--accent-primary); box-shadow: 0 0 30px var(--accent-glow-primary);">
+      <div class="reminder-alert-icon" style="margin-bottom: 12px;">
+        <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--accent-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      </div>
+      <h2 style="font-family: var(--font-display); font-size: 1.4rem; color: var(--accent-primary); margin-bottom: 8px; letter-spacing: 0.5px;">REMINDER</h2>
+      <p id="triggered-reminder-text" style="color: var(--text-primary); font-size: 1rem; line-height: 1.5; margin-bottom: 20px; font-weight: 500; padding: 0 10px;"></p>
+      <button class="save-settings-btn" id="triggered-reminder-dismiss" style="width: 100%; height: 42px; font-weight: 700;">Dismiss Reminder</button>
     </div>
   </div>
 
@@ -493,8 +505,7 @@
 
     <div class="copresenter-body">
       <div class="copresenter-status-card" id="copresenter-status-card">
-        <div class="copresenter-pulse-ring"></div>
-        <div class="copresenter-state-badge" id="copresenter-state-badge">🎙️ Attentive & Listening</div>
+        <div class="copresenter-state-badge" id="copresenter-state-badge">Attentive & Listening</div>
         <p class="copresenter-tip" id="copresenter-tip">Speak naturally. Alfred will chime in with wit and run demos when asked.</p>
       </div>
 
@@ -514,9 +525,10 @@
         <div class="copres-feature-pill" id="pill-memory">
           <span class="pill-dot"></span>
           <span>Persistent Memory</span>
+        </div>
         <div class="copres-feature-pill active" id="pill-language">
           <span class="pill-dot"></span>
-          <span id="pill-lang-text">🌐 Tenglish</span>
+          <span id="pill-lang-text">Tenglish</span>
         </div>
       </div>
 
@@ -528,10 +540,10 @@
 
     <div class="presentation-controls">
       <button class="pres-ctrl-btn" id="pres-lang-toggle-btn" title="Toggle Presentation Language (Tenglish / English)">
-        🌐 <span id="pres-lang-label">Switch to English</span>
+        <span id="pres-lang-label">Switch to English</span>
       </button>
       <button class="pres-ctrl-btn pres-ctrl-exit" id="pres-exit-btn" title="Exit Co-Presenter Mode">
-        ⏹ Exit Co-Presenter
+        Exit Co-Presenter
       </button>
     </div>
   </div>
@@ -539,7 +551,7 @@
   <!-- Floating Vision Preview PiP -->
   <div class="vision-pip hidden" id="vision-pip">
     <div class="vision-pip-header">
-      <span class="vision-pip-title" id="vision-pip-title">📷 Webcam</span>
+      <span class="vision-pip-title" id="vision-pip-title">Webcam Preview</span>
       <button class="vision-pip-close" id="vision-pip-close" title="Stop Vision">&times;</button>
     </div>
     <div class="vision-pip-body">

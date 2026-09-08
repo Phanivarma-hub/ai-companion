@@ -94,5 +94,23 @@
     "date": "2026-09-07",
     "report_file": "2026-09-07-news-digest-artificial-intelligence.md",
     "sources": 4
+  },
+  {
+    "query": "Apple Inc. business history products financials competitors recent developments strengths risks future outlook",
+    "date": "2026-09-07",
+    "report_file": "2026-09-07-apple-inc--business-history-products-financials-competitors-recent-developments-strengths-risks-future-outlook.md",
+    "sources": 6
+  },
+  {
+    "query": "News Digest: MCO",
+    "date": "2026-09-08",
+    "report_file": "2026-09-08-news-digest-mco.md",
+    "sources": 5
+  },
+  {
+    "query": "Robert Downey Jr. complete life story, career, struggles, comeback, and achievements",
+    "date": "2026-09-08",
+    "report_file": "2026-09-08-robert-downey-jr--complete-life-story--career--struggles--comeback--and-achievements.md",
+    "sources": 3
   }
 ]

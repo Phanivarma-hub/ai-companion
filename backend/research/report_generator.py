@@ -48,7 +48,7 @@ def generate_report(topic: str, sources_data: List[Dict[str, Any]]) -> Dict[str,
         f"(for Cybersecurity: emphasize threats, vulnerabilities, CVEs, defensive measures, and incident response):\n"
         f"{user_context_str or 'No stored interests.'}\n\n"
         f"Provide a brief, engaging 1-2 sentence spoken summary wrapped in `<spoken_summary>...</spoken_summary>` tags. "
-        "This spoken summary should highlight the most critical takeaways in a conversational tone.\n\n"
+        "This spoken summary should highlight the most critical takeaways. NEVER end with a question, offer, or conversational closer like 'Anything else, sir?' or 'Would you like more details?'.\n\n"
         "Following that, output the full structured markdown report. The report must contain these sections:\n"
         "# Research Report: [Topic]\n\n"
         "## Executive Summary\n"

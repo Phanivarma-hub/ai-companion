@@ -8,6 +8,11 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['Sora', 'system-ui', 'sans-serif'],
+        mono: ['Space Grotesk', 'monospace'],
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -42,6 +47,29 @@ module.exports = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        navy: {
+          950: '#07080f',
+          900: '#0B0D17',
+          850: '#0f1222',
+          800: '#12142B',
+          700: '#1a1d3b',
+          600: '#252952',
+        },
+        indigo: {
+          brand: '#818CF8',
+          vibrant: '#6366F1',
+          dim: 'rgba(129, 140, 248, 0.15)',
+        },
+        violet: {
+          brand: '#C084FC',
+          vibrant: '#A855F7',
+          dim: 'rgba(192, 132, 252, 0.15)',
+        }
+      },
+      borderRadius: {
+        lg: "var(--radius)",
+        md: "calc(var(--radius) - 2px)",
+        sm: "calc(var(--radius) - 4px)",
       },
     },
   },

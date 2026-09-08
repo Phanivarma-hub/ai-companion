@@ -95,8 +95,8 @@ def summarize_website_workflow(url: str) -> Dict[str, Any]:
         summary = call_gemini_api(prompt, system_instruction)
         
         # Build standard spoken summary for Gemini Live
-        spoken_prompt = f"Provide a brief 1-sentence conversational summary of this webpage summary:\n{summary}"
-        spoken_summary = call_gemini_api(spoken_prompt, "You are Alfred, a helpful AI butler voice companion.")
+        spoken_prompt = f"Provide a brief 1-sentence factual summary of this webpage. Do NOT end with a question, offer, or conversational closer like 'Anything else, sir?' or 'Would you like...':\n{summary}"
+        spoken_summary = call_gemini_api(spoken_prompt, "You are a concise factual summarizer. State only the findings. Under no circumstances should you ask a question or offer additional help.")
 
         set_status("idle")
         return {

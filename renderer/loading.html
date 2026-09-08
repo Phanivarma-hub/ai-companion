@@ -7,21 +7,22 @@
   <!-- Modern Font from Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Sora:wght@600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-dark: #090a0f;
-      --bg-panel: rgba(18, 20, 29, 0.6);
-      --border-light: rgba(255, 255, 255, 0.07);
-      --accent-cyan: #00f5ff;
-      --accent-purple: #ab47bc;
-      --accent-glow-cyan: rgba(0, 245, 255, 0.35);
-      --accent-glow-purple: rgba(171, 71, 188, 0.35);
-      --text-primary: #f0f3f8;
-      --text-secondary: #94a3b8;
-      --text-dim: #64748b;
-      --font-display: 'Space Grotesk', sans-serif;
-      --font-sans: 'Outfit', sans-serif;
+      --bg-dark: #0B0D17;
+      --bg-panel: rgba(18, 20, 43, 0.85);
+      --border-light: rgba(129, 140, 248, 0.15);
+      --accent-primary: #818CF8;
+      --accent-secondary: #C084FC;
+      --accent-glow-primary: rgba(129, 140, 248, 0.35);
+      --accent-glow-secondary: rgba(192, 132, 252, 0.25);
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --text-dim: #64748B;
+      --font-display: 'Sora', system-ui, sans-serif;
+      --font-sans: 'Inter', system-ui, sans-serif;
+      --font-mono: 'Space Grotesk', monospace;
     }
 
     * {
@@ -40,29 +41,30 @@
       justify-content: center;
       align-items: center;
       background-image: 
-        radial-gradient(at 0% 0%, rgba(171, 71, 188, 0.08) 0px, transparent 50%),
-        radial-gradient(at 100% 100%, rgba(0, 245, 255, 0.08) 0px, transparent 50%),
-        linear-gradient(rgba(255, 255, 255, 0.005) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.005) 1px, transparent 1px);
+        radial-gradient(ellipse 60% 50% at 50% 0%, rgba(99, 102, 241, 0.12) 0%, transparent 65%),
+        radial-gradient(ellipse 50% 40% at 100% 100%, rgba(192, 132, 252, 0.08) 0%, transparent 60%),
+        linear-gradient(rgba(255, 255, 255, 0.003) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.003) 1px, transparent 1px);
       background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
-      -webkit-app-region: drag; /* Allows dragging of window */
+      -webkit-app-region: drag;
     }
 
     .splash-container {
       width: 400px;
-      height: 300px;
+      height: 290px;
       background: var(--bg-panel);
       backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       border: 1px solid var(--border-light);
-      border-radius: 24px;
+      border-radius: 20px;
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      padding: 30px;
+      padding: 28px;
       box-shadow: 
-        0 20px 50px rgba(0, 0, 0, 0.5),
-        0 0 30px rgba(0, 245, 255, 0.05);
+        0 20px 50px rgba(0, 0, 0, 0.55),
+        0 0 30px rgba(129, 140, 248, 0.08);
       position: relative;
     }
 
@@ -72,37 +74,44 @@
       gap: 10px;
       font-family: var(--font-display);
       font-weight: 700;
-      font-size: 1.8rem;
-      letter-spacing: 3px;
-      margin-bottom: 25px;
+      font-size: 1.6rem;
+      letter-spacing: 2.5px;
+      margin-bottom: 22px;
+      user-select: none;
     }
 
     .logo-symbol {
-      color: var(--accent-cyan);
-      text-shadow: 0 0 12px var(--accent-glow-cyan);
+      color: var(--accent-primary);
+      filter: drop-shadow(0 0 10px var(--accent-glow-primary));
       animation: logo-spin 4s infinite linear;
+    }
+
+    .logo-text {
+      background: linear-gradient(135deg, #FFFFFF 0%, #E2E8F0 60%, var(--accent-primary) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
 
     /* Loading Orb Core */
     .spinner-orb {
-      width: 70px;
-      height: 70px;
+      width: 64px;
+      height: 64px;
       border-radius: 50%;
-      background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-purple) 100%);
+      background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
       position: relative;
       box-shadow: 
-        0 0 30px var(--accent-glow-cyan),
-        inset 0 0 10px rgba(255, 255, 255, 0.4);
+        0 0 25px var(--accent-glow-primary),
+        inset 0 0 12px rgba(255, 255, 255, 0.4);
       display: flex;
       justify-content: center;
       align-items: center;
       animation: pulse-breathing 1.8s infinite ease-in-out;
-      margin-bottom: 30px;
+      margin-bottom: 24px;
     }
 
     .orb-inner-wave {
-      width: 90%;
-      height: 90%;
+      width: 88%;
+      height: 88%;
       border-radius: 50%;
       border: 1.5px solid rgba(255, 255, 255, 0.2);
       position: absolute;
@@ -111,21 +120,22 @@
 
     .status-title {
       font-family: var(--font-display);
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       font-weight: 700;
-      letter-spacing: 2px;
-      color: var(--accent-cyan);
+      letter-spacing: 1.5px;
+      color: var(--accent-primary);
       text-transform: uppercase;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
       text-align: center;
     }
 
     .status-msg {
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       color: var(--text-secondary);
       text-align: center;
       line-height: 1.4;
       max-width: 90%;
+      font-family: var(--font-sans);
     }
 
     @keyframes logo-spin {
@@ -134,13 +144,13 @@
     }
 
     @keyframes wave-expand {
-      0% { transform: scale(1); opacity: 0.8; }
-      100% { transform: scale(1.6); opacity: 0; }
+      0% { transform: scale(1); opacity: 0.7; }
+      100% { transform: scale(1.5); opacity: 0; }
     }
 
     @keyframes pulse-breathing {
-      0%, 100% { transform: scale(1); box-shadow: 0 0 20px var(--accent-glow-cyan); }
-      50% { transform: scale(1.12); box-shadow: 0 0 35px var(--accent-glow-cyan), 0 0 20px var(--accent-glow-purple); }
+      0%, 100% { transform: scale(1); box-shadow: 0 0 18px var(--accent-glow-primary); }
+      50% { transform: scale(1.08); box-shadow: 0 0 30px var(--accent-glow-primary), 0 0 16px var(--accent-glow-secondary); }
     }
   </style>
 </head>

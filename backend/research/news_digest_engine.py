@@ -93,7 +93,7 @@ def generate_news_digest(topic: str, period: str = "24h") -> Dict[str, Any]:
     prompt = (
         f"Generate a Daily News Digest for the topic: '{topic}' for the date {today_str}.\n\n"
         f"Provide a brief, engaging 1-2 sentence spoken summary wrapped in `<spoken_summary>...</spoken_summary>` tags. "
-        "This spoken summary should highlight the single biggest development in a conversational tone.\n\n"
+        "This spoken summary should highlight the single biggest development. NEVER end with a question, offer, or conversational closer like 'Anything else, sir?' or 'Would you like more details?'.\n\n"
         "Following that, output the full markdown digest containing:\n"
         "# Daily News Digest: [Topic]\n\n"
         "## Today's Headlines\n"

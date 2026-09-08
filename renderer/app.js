@@ -1116,7 +1116,7 @@ function renderActionCard({ title, icon, body, detail, buttonText, buttonUrl, is
       modalTitle.textContent = title;
       modalTitle.style.margin = '0';
       modalTitle.style.fontSize = '1.4rem';
-      modalTitle.style.color = '#00f5ff';
+      modalTitle.style.color = 'var(--accent-primary)';
 
       const btnClose = document.createElement('button');
       btnClose.className = 'action-card-btn';
@@ -1359,13 +1359,13 @@ function updateVisionUI(mode) {
     if (visionBadge) {
       visionBadge.style.display = 'flex';
       if (visionBadgeText) visionBadgeText.innerText = 'Webcam Streaming';
-      visionBadge.style.color = 'var(--accent-cyan)';
-      visionBadge.style.borderColor = 'rgba(0, 245, 255, 0.3)';
-      if (visionActivityDot) visionActivityDot.style.background = 'var(--accent-cyan)';
+      visionBadge.style.color = 'var(--accent-primary)';
+      visionBadge.style.borderColor = 'rgba(129, 140, 248, 0.3)';
+      if (visionActivityDot) visionActivityDot.style.background = 'var(--accent-primary)';
     }
     if (visionPip) {
       visionPip.classList.remove('hidden', 'screen-mode');
-      if (visionPipTitle) visionPipTitle.innerText = '📷 Webcam Feed';
+      if (visionPipTitle) visionPipTitle.innerText = 'Webcam Feed';
       if (visionPipVideo && chatManager && chatManager.visionCapture) {
         visionPipVideo.srcObject = chatManager.visionCapture.mediaStream;
       }
@@ -1373,7 +1373,7 @@ function updateVisionUI(mode) {
     if (statusIndicator) {
       statusIndicator.updateStatus('vision_webcam');
     }
-    logToConsole('📷 Webcam input enabled. Meiko can now see you!', 'system');
+    logToConsole('Webcam input enabled. Meiko can now see you!', 'system');
   } else if (mode === 'screen') {
     if (btnWebcam) {
       btnWebcam.classList.remove('active');
@@ -1386,14 +1386,14 @@ function updateVisionUI(mode) {
     if (visionBadge) {
       visionBadge.style.display = 'flex';
       if (visionBadgeText) visionBadgeText.innerText = 'Screen Sharing';
-      visionBadge.style.color = '#e085ff';
-      visionBadge.style.borderColor = 'rgba(171, 71, 188, 0.4)';
-      if (visionActivityDot) visionActivityDot.style.background = '#e085ff';
+      visionBadge.style.color = 'var(--accent-secondary)';
+      visionBadge.style.borderColor = 'rgba(192, 132, 252, 0.35)';
+      if (visionActivityDot) visionActivityDot.style.background = 'var(--accent-secondary)';
     }
     if (visionPip) {
       visionPip.classList.remove('hidden');
       visionPip.classList.add('screen-mode');
-      if (visionPipTitle) visionPipTitle.innerText = '🖥️ Screen Feed';
+      if (visionPipTitle) visionPipTitle.innerText = 'Screen Feed';
       if (visionPipVideo && chatManager && chatManager.visionCapture) {
         visionPipVideo.srcObject = chatManager.visionCapture.mediaStream;
       }
@@ -1401,7 +1401,7 @@ function updateVisionUI(mode) {
     if (statusIndicator) {
       statusIndicator.updateStatus('vision_screen');
     }
-    logToConsole('🖥️ Screen share enabled. Meiko can now see your screen!', 'system');
+    logToConsole('Screen share enabled. Meiko can now see your screen!', 'system');
   } else {
     if (btnWebcam) {
       btnWebcam.classList.remove('active');
@@ -1454,8 +1454,8 @@ function setupNotesAndReminders() {
     tabBtnChat.addEventListener('click', () => {
       tabBtnChat.classList.add('active');
       tabBtnNotes.classList.remove('active');
-      tabBtnChat.style.color = 'var(--accent-cyan)';
-      tabBtnChat.style.borderBottomColor = 'var(--accent-cyan)';
+      tabBtnChat.style.color = 'var(--accent-primary)';
+      tabBtnChat.style.borderBottomColor = 'var(--accent-primary)';
       tabBtnNotes.style.color = 'var(--text-secondary)';
       tabBtnNotes.style.borderBottomColor = 'transparent';
       
@@ -1469,8 +1469,8 @@ function setupNotesAndReminders() {
     tabBtnNotes.addEventListener('click', () => {
       tabBtnNotes.classList.add('active');
       tabBtnChat.classList.remove('active');
-      tabBtnNotes.style.color = 'var(--accent-cyan)';
-      tabBtnNotes.style.borderBottomColor = 'var(--accent-cyan)';
+      tabBtnNotes.style.color = 'var(--accent-primary)';
+      tabBtnNotes.style.borderBottomColor = 'var(--accent-primary)';
       tabBtnChat.style.color = 'var(--text-secondary)';
       tabBtnChat.style.borderBottomColor = 'transparent';
       
