@@ -1,151 +1,212 @@
-import datetime
-from memory.profile_manager import (
-    get_profile, get_preferences, get_facts, get_summaries,
-    save_profile, save_preferences, save_facts, save_summaries
-)
+import json
+from datetime import datetime
+from typing import Dict, Any, List, Optional
+
+from brain.brain_db import get_db
+from brain.embedding_engine import get_text_embedding
+from brain.retrieval_engine import get_retrieval_engine, serialize_vector
+from brain.knowledge_graph import get_knowledge_graph
+from brain.entity_extractor import extract_entities_and_relations
+from brain.context_builder import get_context_builder
 from memory.memory_classifier import classify_message_for_memory
 
-def save_core_memory(category: str, key: str, value: str, importance: int = 5) -> dict:
+def save_core_memory(
+    category: str,
+    key: str,
+    value: str,
+    importance: int = 5,
+    source: str = "explicit",
+    tags: Optional[List[str]] = None
+) -> Dict[str, Any]:
     """
-    Saves a memory item explicitly.
-    Updates facts.json, and also updates profile.json/preferences.json if appropriate.
+    Saves or updates a memory item in the unified BrainDB.
+    Automatically generates embedding vector, syncs FTS, and links Knowledge Graph entities.
     """
-    # 1. Update facts.json
-    facts_data = get_facts()
-    if "facts" not in facts_data or not isinstance(facts_data["facts"], list):
-        facts_data["facts"] = []
+    db = get_db()
+    conn = db.get_connection()
+    cur = conn.cursor()
+    now = datetime.now().isoformat()
     
-    # Remove old fact with the same key
-    facts_data["facts"] = [f for f in facts_data["facts"] if f.get("key") != key]
-    
-    facts_data["facts"].append({
-        "category": category,
-        "key": key,
-        "value": value,
-        "importance": importance,
-        "timestamp": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    })
-    save_facts(facts_data)
-    
-    # 2. Category specific updates
-    if category == "preference":
-        prefs = get_preferences()
-        prefs[key] = value
-        save_preferences(prefs)
-        
-    if category in ["identity", "goal"]:
-        prof = get_profile()
-        prof[key] = value
-        save_profile(prof)
-        
-    # 3. Regenerate summaries.json concisely
-    update_summaries_from_facts()
-    
+    clean_key = key.strip().lower().replace(" ", "_")
+    clean_cat = category.strip().lower()
+    clean_val = value.strip()
+    tags_json = json.dumps(tags or [])
+
+    # Check if memory already exists
+    cur.execute("SELECT id FROM memories WHERE category = ? AND key = ?", (clean_cat, clean_key))
+    row = cur.fetchone()
+
+    if row:
+        memory_id = row["id"]
+        cur.execute("""
+            UPDATE memories
+            SET value = ?, importance = ?, source = ?, tags = ?, updated_at = ?
+            WHERE id = ?
+        """, (clean_val, importance, source, tags_json, now, memory_id))
+    else:
+        cur.execute("""
+            INSERT INTO memories (category, key, value, importance, source, tags, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (clean_cat, clean_key, clean_val, importance, source, tags_json, now, now))
+        memory_id = cur.lastrowid
+
+    conn.commit()
+
+    # Index embedding into memories_vec
+    try:
+        content_to_embed = f"{clean_cat} {clean_key}: {clean_val}"
+        vec = get_text_embedding(content_to_embed)
+        if vec:
+            blob = serialize_vector(vec)
+            # Delete old vector if exists and insert new
+            cur.execute("DELETE FROM memories_vec WHERE id = ?", (memory_id,))
+            cur.execute("INSERT INTO memories_vec (id, embedding) VALUES (?, ?)", (memory_id, blob))
+            conn.commit()
+    except Exception as e:
+        print(f"[!] Warning: Failed to vectorize memory {memory_id}: {e}")
+
+    # Extract entities and link to knowledge graph
+    try:
+        kg = get_knowledge_graph()
+        extracted = extract_entities_and_relations(clean_val)
+        kg.ingest_extracted_knowledge(extracted, context_source=f"memory:{clean_key}")
+    except Exception as e:
+        print(f"[!] Warning: Entity linking failed for memory {memory_id}: {e}")
+
     return {
         "success": True,
-        "message": f"Memory saved: {key} = {value} (Category: {category}, Importance: {importance})"
+        "message": f"Memory saved: {clean_key} = {clean_val} (Category: {clean_cat}, Importance: {importance})",
+        "data": {
+            "id": memory_id,
+            "category": clean_cat,
+            "key": clean_key,
+            "value": clean_val,
+            "importance": importance
+        }
     }
 
-def update_summaries_from_facts():
-    """Compiles a list of key summary strings based on facts and stores in summaries.json."""
-    facts_data = get_facts()
-    facts_list = facts_data.get("facts", [])
-    
-    # Sort by importance descending
-    sorted_facts = sorted(facts_list, key=lambda x: x.get("importance", 5), reverse=True)
-    
-    summary_strings = []
-    for f in sorted_facts:
-        category_label = f.get("category", "fact")
-        val = f.get("value", "")
-        # Generate clean sentence
-        if category_label == "preference":
-            summary_strings.append(f"Prefers {val}")
-        elif category_label == "goal":
-            summary_strings.append(f"Goal is {val}")
-        elif category_label == "project":
-            summary_strings.append(f"Working on {val}")
-        else:
-            summary_strings.append(val)
-            
-    save_summaries({"summaries": summary_strings[:20]}) # Keep to top 20 memories to avoid context bloat
-
-def retrieve_memory(query: str = "") -> dict:
+def retrieve_memory(query: str = "") -> Dict[str, Any]:
     """
-    Retrieves facts/memories matching a query.
+    Retrieves memories matching a query using hybrid search (Vector + FTS + RRF).
     If query is empty, returns all memories sorted by importance.
     """
-    facts_data = get_facts()
-    facts_list = facts_data.get("facts", [])
-    
-    if not query:
-        # Sort by importance descending
-        sorted_facts = sorted(facts_list, key=lambda x: x.get("importance", 5), reverse=True)
+    db = get_db()
+    conn = db.get_connection()
+    cur = conn.cursor()
+
+    if not query or not query.strip():
+        cur.execute("""
+            SELECT id, category, key, value, importance, tags, created_at, updated_at
+            FROM memories
+            ORDER BY importance DESC, updated_at DESC
+            LIMIT 50
+        """)
+        rows = cur.fetchall()
         return {
             "success": True,
-            "data": {"memories": sorted_facts}
+            "data": {"memories": [dict(r) for r in rows]}
         }
-        
-    # Simple query matching
-    query_lower = query.lower()
-    matches = []
-    for f in facts_list:
-        if (query_lower in f.get("key", "").lower() or 
-            query_lower in f.get("value", "").lower() or 
-            query_lower in f.get("category", "").lower()):
-            matches.append(f)
-            
-    # Sort matches by importance
-    matches = sorted(matches, key=lambda x: x.get("importance", 5), reverse=True)
+
+    retrieval = get_retrieval_engine()
+    results = retrieval.search_memories(query=query.strip(), limit=15)
+    
     return {
         "success": True,
-        "data": {"memories": matches}
+        "data": {"memories": results}
     }
 
-def get_memory_context() -> dict:
+def get_memory_context() -> Dict[str, Any]:
     """
-    Returns a compact list of summary strings of user memories for dynamic injection.
-    Only takes memories with importance >= 4 to keep context clean.
+    Compiles dynamic prompt context for system instructions.
+    Includes both bullet summaries and rich structured markdown sections.
     """
-    facts_data = get_facts()
-    facts_list = facts_data.get("facts", [])
+    builder = get_context_builder()
+    summary = builder.get_prompt_context_summary()
+    full_context = builder.build_dynamic_context()
     
-    # Filter by importance >= 4 and sort by importance descending
-    filtered = [f for f in facts_list if f.get("importance", 5) >= 4]
-    sorted_facts = sorted(filtered, key=lambda x: x.get("importance", 5), reverse=True)
-    
-    summary = []
-    for f in sorted_facts:
-        category = f.get("category", "fact")
-        val = f.get("value", "")
-        key = f.get("key", "").replace("_", " ")
-        
-        # Build concise context bullet point
-        summary.append(f"User {category}: {key} is {val}")
-        
     return {
-        "summary": summary
+        "summary": summary,
+        "full_context": full_context
     }
 
-def process_incoming_message_for_memory(message: str) -> dict:
+def process_incoming_message_for_memory(message: str) -> Dict[str, Any]:
     """
-    Called automatically on finalized messages to run memory classification in background.
+    Background hook executed on user messages:
+    1. Logs message to conversations table.
+    2. Runs entity extraction to populate the Knowledge Graph continuously.
+    3. Runs memory classifier to detect and save persistent facts/preferences.
     """
+    if not message or len(message.strip()) < 3:
+        return {"saved": False}
+
+    db = get_db()
+    conn = db.get_connection()
+    cur = conn.cursor()
+    now = datetime.now().isoformat()
+
+    # 1. Log conversation turn
+    try:
+        cur.execute("""
+            INSERT INTO conversations (timestamp, role, content, extracted)
+            VALUES (?, 'user', ?, 1)
+        """, (now, message.strip()))
+        conn.commit()
+    except Exception as e:
+        print(f"[!] Error logging conversation: {e}")
+
+    # 2. Continuous Knowledge Graph Entity Linking
+    try:
+        kg = get_knowledge_graph()
+        extracted = extract_entities_and_relations(message)
+        kg.ingest_extracted_knowledge(extracted, context_source="conversation")
+    except Exception as e:
+        print(f"[!] Error during conversational entity extraction: {e}")
+
+    # 3. Classify and save long-term memories
+    saved_items = []
     classification = classify_message_for_memory(message)
     if classification.get("save"):
-        category = classification.get("category", "fact")
-        key = classification.get("key", "")
-        value = classification.get("value", "")
-        importance = classification.get("importance", 5)
+        memories_to_save = classification.get("memories", [])
         
-        if key and value:
-            save_core_memory(category, key, value, importance)
-            return {
-                "saved": True,
-                "category": category,
-                "key": key,
-                "value": value,
-                "importance": importance
-            }
-            
+        # If classifier returned single top-level fields (backwards-compatibility)
+        if not memories_to_save and classification.get("key") and classification.get("value"):
+            memories_to_save = [{
+                "category": classification.get("category", "fact"),
+                "key": classification.get("key"),
+                "value": classification.get("value"),
+                "importance": classification.get("importance", 5)
+            }]
+
+        for mem in memories_to_save:
+            cat = mem.get("category", "fact")
+            k = mem.get("key")
+            v = mem.get("value")
+            imp = mem.get("importance", 5)
+            if k and v:
+                res = save_core_memory(category=cat, key=k, value=v, importance=imp, source="auto_extracted")
+                saved_items.append(res["data"])
+
+    if saved_items:
+        return {
+            "saved": True,
+            "items": saved_items,
+            "count": len(saved_items)
+        }
+
     return {"saved": False}
+
+def delete_memory(memory_id: int) -> Dict[str, Any]:
+    """Deletes a memory and its vector embedding."""
+    db = get_db()
+    conn = db.get_connection()
+    cur = conn.cursor()
+
+    cur.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
+    cur.execute("DELETE FROM memories_vec WHERE id = ?", (memory_id,))
+    conn.commit()
+
+    return {"success": True, "message": f"Memory {memory_id} deleted."}
+
+def update_summaries_from_facts():
+    """No-op stub for backwards compatibility since summaries are now dynamically queried."""
+    pass

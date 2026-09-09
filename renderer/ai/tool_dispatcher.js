@@ -55,7 +55,35 @@ const LOCAL_TOOL_METADATA = {
   "summarize_website":      { execution: "backend", category: "research", risk: "safe", requires_confirmation: false },
   "research_topic":         { execution: "backend", category: "research", risk: "safe", requires_confirmation: false },
   "news_digest":            { execution: "backend", category: "research", risk: "safe", requires_confirmation: false },
-  "multi_page_research":    { execution: "backend", category: "research", risk: "safe", requires_confirmation: false }
+  "multi_page_research":    { execution: "backend", category: "research", risk: "safe", requires_confirmation: false },
+
+  // Google Calendar Tools
+  "get_calendar_calendars": { execution: "backend", category: "calendar", risk: "safe", requires_confirmation: false },
+  "get_calendar_events":    { execution: "backend", category: "calendar", risk: "safe", requires_confirmation: false },
+  "create_calendar_event":  { execution: "backend", category: "calendar", risk: "safe", requires_confirmation: false },
+  "update_calendar_event":  { execution: "backend", category: "calendar", risk: "safe", requires_confirmation: false },
+  "delete_calendar_event":  { execution: "backend", category: "calendar", risk: "safe", requires_confirmation: false },
+  "find_free_time":         { execution: "backend", category: "calendar", risk: "safe", requires_confirmation: false },
+
+  // Browser Automation Tools
+  "browser_open":           { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_navigate":       { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_inspect":        { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_find":           { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_click":          { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_fill":           { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_type":           { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_select":         { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_check":          { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_uncheck":        { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_scroll":         { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_press":          { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_screenshot":     { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_extract":        { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_back":           { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_auto_fill_form": { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false },
+  "browser_submit":         { execution: "backend", category: "browser", risk: "warning", requires_confirmation: true },
+  "browser_close":          { execution: "backend", category: "browser", risk: "safe", requires_confirmation: false }
 };
 
 export class ToolDispatcher {

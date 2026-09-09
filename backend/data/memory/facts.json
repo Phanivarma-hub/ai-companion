@@ -13,6 +13,20 @@
       "value": "like Jarvis",
       "importance": 7,
       "timestamp": "2026-09-06 11:53:21"
+    },
+    {
+      "category": "preference",
+      "key": "movie_language_preference",
+      "value": "Does not want to watch movies in Telugu language",
+      "importance": 5,
+      "timestamp": "2026-09-08 11:54:55"
+    },
+    {
+      "category": "fact",
+      "key": "teacher_name",
+      "value": "Ashok Sir",
+      "importance": 4,
+      "timestamp": "2026-09-08 12:51:36"
     }
   ]
 }

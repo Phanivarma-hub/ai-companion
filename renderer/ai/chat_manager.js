@@ -460,6 +460,32 @@ export class ChatManager {
     }
   }
 
+  /**
+   * Immediately interrupts any active conversation and instructs Gemini Live
+   * to verbally announce a due reminder or completed scheduled task.
+   */
+  injectInterruptiveAnnouncement(announcementText, note = '', actionType = 'reminder') {
+    if (!announcementText && !note) return false;
+    const textToAnnounce = announcementText || note;
+
+    // 1. Immediately halt local audio playback and truncate speech if assistant is speaking
+    this.handleLocalInterruption();
+
+    if (this.conversationManager) {
+      this.conversationManager.setState('thinking');
+    }
+
+    if (this.geminiClient && this.geminiClient.isConnected) {
+      const directive = `[URGENT SYSTEM INTERRUPT - SCHEDULED EVENT TRIGGERED]: A scheduled event or reminder has just triggered: "${textToAnnounce}". Stop whatever you were previously discussing and verbally announce this update directly to the user right now in your natural persona and active language. If it was an action that completed (such as a sent email), confirm the completion to the user clearly.`;
+      this.geminiClient.sendClientContent(directive, true);
+      if (this.onDebugLog) {
+        this.onDebugLog(`Dispatched conversational interruption directive: ${textToAnnounce}`);
+      }
+      return true;
+    }
+    return false;
+  }
+
   // Handle Tool Calling Integration through ChatManager orchestrator
   async handleToolCall({ id, name, args }) {
     // 1. Determine active execution state for status indicators

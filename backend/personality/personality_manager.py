@@ -123,8 +123,11 @@ def build_active_prompt(override_lang: str = None) -> str:
     active_personality = get_active_personality()
     memory_data = get_memory_context()
     
+    full_ctx = memory_data.get("full_context", "")
     summary = memory_data.get("summary", [])
-    if summary:
+    if full_ctx:
+        memory_context_str = full_ctx
+    elif summary:
         memory_context_str = "\n".join([f"- {m}" for m in summary])
     else:
         memory_context_str = "No stored memories."

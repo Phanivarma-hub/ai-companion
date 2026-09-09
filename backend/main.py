@@ -3,7 +3,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, HTMLResponse
 from pydantic import BaseModel
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 import urllib.request
 import json
 
@@ -13,6 +13,15 @@ from tool_registry import GEMINI_TOOL_SCHEMAS, TOOL_RISK_CLASSIFICATION, TOOL_ME
 
 from gmail.auth import get_login_url, handle_callback_code, get_connected_email
 from gmail.token_manager import load_token, delete_token
+
+from calendar_service.calendar_tools import (
+    get_calendar_calendars,
+    get_calendar_events,
+    create_calendar_event,
+    update_calendar_event,
+    delete_calendar_event,
+    find_free_time
+)
 
 from memory.memory_manager import get_memory_context, process_incoming_message_for_memory
 from config import config_manager
@@ -43,10 +52,30 @@ app = FastAPI(
 @app.on_event("startup")
 async def startup_event():
     proactive_engine.start()
+    try:
+        from brain.brain_db import get_db
+        from brain.migrator import migrate_legacy_data_if_needed
+        from brain.reminder_scheduler import get_reminder_scheduler
+        get_db()
+        migrate_legacy_data_if_needed()
+        get_reminder_scheduler().start()
+        print("[✓] Super Brain subsystems online.")
+    except Exception as e:
+        print(f"[!] Warning during Super Brain startup: {e}")
 
 @app.on_event("shutdown")
 async def shutdown_event():
     proactive_engine.stop()
+    try:
+        from brain.reminder_scheduler import get_reminder_scheduler
+        get_reminder_scheduler().shutdown()
+    except Exception as e:
+        print(f"[!] Error during scheduler shutdown: {e}")
+    try:
+        from browser.browser_manager import get_browser_manager
+        get_browser_manager().shutdown()
+    except Exception as e:
+        print(f"[!] Error during browser shutdown: {e}")
 
 
 # 3. CORS Configuration
@@ -176,9 +205,39 @@ class NoteDeleteRequest(BaseModel):
 class ReminderCreateRequest(BaseModel):
     datetime: str
     note: str
+    category: Optional[str] = "general"
+    recurrence: Optional[str] = None
+    action_type: Optional[str] = "reminder"
+    action_payload: Optional[Any] = None
 
 class ReminderDeleteRequest(BaseModel):
     id: str
+
+class CalendarEventCreateRequest(BaseModel):
+    summary: str
+    start_time: str
+    end_time: str
+    description: Optional[str] = ""
+    location: Optional[str] = ""
+    attendees: Optional[List[str]] = None
+    calendar_id: Optional[str] = "primary"
+    sync_to_reminders: Optional[bool] = True
+
+class CalendarEventUpdateRequest(BaseModel):
+    event_id: str
+    summary: Optional[str] = None
+    start_time: Optional[str] = None
+    end_time: Optional[str] = None
+    description: Optional[str] = None
+    location: Optional[str] = None
+    attendees: Optional[List[str]] = None
+    calendar_id: Optional[str] = "primary"
+
+class CalendarFreeTimeRequest(BaseModel):
+    time_min: Optional[str] = None
+    time_max: Optional[str] = None
+    duration_minutes: Optional[int] = 30
+    calendar_ids: Optional[List[str]] = None
 
 # 5. REST Endpoints
 @app.get("/health")
@@ -444,8 +503,15 @@ async def get_reminders_endpoint():
 
 @app.post("/reminders")
 async def create_reminder(req: ReminderCreateRequest):
-    """Creates a new scheduled reminder."""
-    res = add_reminder(req.datetime, req.note)
+    """Creates a new scheduled reminder or autonomous task."""
+    res = add_reminder(
+        datetime_str=req.datetime,
+        note=req.note,
+        category=req.category or "general",
+        recurrence=req.recurrence,
+        action_type=req.action_type or "reminder",
+        action_payload=req.action_payload
+    )
     if not res["success"]:
         raise HTTPException(status_code=400, detail=res["message"])
     return res
@@ -575,7 +641,6 @@ async def presentation_qa_toggle():
         raise HTTPException(status_code=400, detail=result.get("error", "Cannot toggle Q&A"))
     return result
 
-# 8. OAuth Authentication Endpoints
 @app.get("/auth/status")
 async def auth_status():
     """Returns the Google connection state and user email."""
@@ -584,12 +649,9 @@ async def auth_status():
         return {"connected": False, "email": None}
     
     email = get_connected_email(creds)
-    if not email:
-        return {"connected": False, "email": None}
-        
     return {
         "connected": True,
-        "email": email
+        "email": email or "Connected Google Account"
     }
 
 @app.get("/auth/login")
@@ -677,8 +739,8 @@ SUCCESS_HTML = """
   <div class="card">
     <div class="icon">✓</div>
     <h1>Google Account Connected</h1>
-    <p>Your Gmail account has been linked successfully.<br>You can now close this window and return to Alfred.</p>
-    <a href="#" class="btn" onclick="window.close()">Return To Alfred</a>
+    <p id="msg">Your Google Account (Gmail & Google Calendar) has been linked successfully!<br>You can now simply close this browser tab and return to Alfred.</p>
+    <a href="javascript:void(0)" class="btn" onclick="window.close(); setTimeout(function(){ document.getElementById('msg').innerHTML='<strong>Tab cannot be closed automatically by browser security.<br>Please close this tab manually and switch back to Alfred.</strong>'; }, 300);">Close Tab</a>
   </div>
 </body>
 </html>
@@ -790,6 +852,194 @@ async def auth_disconnect():
     """Disconnects the connected Google Account by deleting token.json."""
     success = delete_token()
     return {"success": success}
+
+# =====================================================================
+# Super Brain Endpoints
+# =====================================================================
+
+@app.get("/reminders/notifications")
+async def get_reminder_notifications():
+    """Returns and flushes queued reminder notifications triggered in the background."""
+    from brain.reminder_scheduler import get_reminder_scheduler
+    notifications = get_reminder_scheduler().get_pending_notifications(clear=True)
+    return {"success": True, "notifications": notifications}
+
+@app.get("/brain/stats")
+async def get_brain_stats():
+    """Returns statistics on stored memories, notes, entities, and active reminders."""
+    from brain.brain_db import get_db
+    conn = get_db().get_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT COUNT(*) FROM memories")
+    mem_count = cur.fetchone()[0]
+    cur.execute("SELECT COUNT(*) FROM notes WHERE archived = 0")
+    notes_count = cur.fetchone()[0]
+    cur.execute("SELECT COUNT(*) FROM entities")
+    entities_count = cur.fetchone()[0]
+    cur.execute("SELECT COUNT(*) FROM entity_relations")
+    relations_count = cur.fetchone()[0]
+    cur.execute("SELECT COUNT(*) FROM reminders WHERE completed = 0")
+    reminders_count = cur.fetchone()[0]
+    return {
+        "success": True,
+        "stats": {
+            "memories": mem_count,
+            "notes": notes_count,
+            "entities": entities_count,
+            "relations": relations_count,
+            "active_reminders": reminders_count
+        }
+    }
+
+@app.get("/brain/entities")
+async def get_brain_entities(limit: int = 25, type: Optional[str] = None):
+    """Retrieves top entities in the Knowledge Graph."""
+    from brain.knowledge_graph import get_knowledge_graph
+    kg = get_knowledge_graph()
+    entities = kg.get_top_entities(limit=limit, entity_type=type)
+    return {"success": True, "entities": entities}
+
+@app.get("/brain/search")
+async def brain_search(q: str, limit: int = 10):
+    """Deep search across all memories, notes, and entities simultaneously."""
+    from brain.retrieval_engine import get_retrieval_engine
+    retrieval = get_retrieval_engine()
+    results = retrieval.search_all(query=q, limit=limit)
+    return {"success": True, "results": results}
+
+@app.get("/brain/graph")
+async def get_brain_graph(max_nodes: int = 500):
+    """Compiles the full interconnected knowledge network for interactive visualizer."""
+    from brain.brain_graph_exporter import get_brain_graph_data
+    data = get_brain_graph_data(max_nodes=max_nodes)
+    return {"success": True, "graph": data}
+
+# =====================================================================
+# Google Calendar Endpoints
+# =====================================================================
+
+@app.get("/calendar/calendars")
+async def api_get_calendar_calendars():
+    """Returns list of calendars accessible to user."""
+    res = get_calendar_calendars()
+    if not res.get("success"):
+        status_code = 401 if res.get("error") == "auth_required" else 400
+        raise HTTPException(status_code=status_code, detail=res.get("message"))
+    return res
+
+@app.get("/calendar/events")
+async def api_get_calendar_events(
+    calendar_id: str = "primary",
+    time_min: Optional[str] = None,
+    time_max: Optional[str] = None,
+    max_results: int = 15,
+    query: Optional[str] = None
+):
+    """Retrieves events within a time range from Google Calendar."""
+    res = get_calendar_events(
+        calendar_id=calendar_id,
+        time_min=time_min,
+        time_max=time_max,
+        max_results=max_results,
+        query=query
+    )
+    if not res.get("success"):
+        status_code = 401 if res.get("error") == "auth_required" else 400
+        raise HTTPException(status_code=status_code, detail=res.get("message"))
+    return res
+
+@app.post("/calendar/events")
+async def api_create_calendar_event(req: CalendarEventCreateRequest):
+    """Creates a new calendar event and syncs to Super Brain."""
+    res = create_calendar_event(
+        summary=req.summary,
+        start_time=req.start_time,
+        end_time=req.end_time,
+        description=req.description or "",
+        location=req.location or "",
+        attendees=req.attendees,
+        calendar_id=req.calendar_id or "primary",
+        sync_to_reminders=req.sync_to_reminders if req.sync_to_reminders is not None else True
+    )
+    if not res.get("success"):
+        status_code = 401 if res.get("error") == "auth_required" else 400
+        raise HTTPException(status_code=status_code, detail=res.get("message"))
+    return res
+
+@app.patch("/calendar/events")
+async def api_update_calendar_event(req: CalendarEventUpdateRequest):
+    """Updates an existing Google Calendar event."""
+    res = update_calendar_event(
+        event_id=req.event_id,
+        summary=req.summary,
+        start_time=req.start_time,
+        end_time=req.end_time,
+        description=req.description,
+        location=req.location,
+        attendees=req.attendees,
+        calendar_id=req.calendar_id or "primary"
+    )
+    if not res.get("success"):
+        status_code = 401 if res.get("error") == "auth_required" else 400
+        raise HTTPException(status_code=status_code, detail=res.get("message"))
+    return res
+
+@app.delete("/calendar/events/{event_id}")
+async def api_delete_calendar_event(event_id: str, calendar_id: str = "primary"):
+    """Deletes an event from Google Calendar by ID."""
+    res = delete_calendar_event(event_id=event_id, calendar_id=calendar_id)
+    if not res.get("success"):
+        status_code = 401 if res.get("error") == "auth_required" else 400
+        raise HTTPException(status_code=status_code, detail=res.get("message"))
+    return res
+
+@app.post("/calendar/free-time")
+async def api_find_free_time(req: CalendarFreeTimeRequest):
+    """Calculates available free time slots across calendars."""
+    res = find_free_time(
+        time_min=req.time_min,
+        time_max=req.time_max,
+        duration_minutes=req.duration_minutes or 30,
+        calendar_ids=req.calendar_ids
+    )
+    if not res.get("success"):
+        status_code = 401 if res.get("error") == "auth_required" else 400
+        raise HTTPException(status_code=status_code, detail=res.get("message"))
+    return res
+
+# =====================================================================
+# Browser Control Endpoints
+# =====================================================================
+
+@app.get("/browser/state")
+async def api_get_browser_state():
+    """Returns current active browser state (URL, title, tabs, task state)."""
+    try:
+        from browser.browser_manager import get_browser_manager
+        mgr = get_browser_manager()
+        return {"success": True, "state": mgr.get_state()}
+    except Exception as e:
+        return {"success": False, "message": str(e), "state": {}}
+
+@app.get("/browser/screenshot")
+async def api_get_browser_screenshot(full_page: bool = False):
+    """Captures and returns the latest browser page screenshot in base64."""
+    try:
+        from browser.browser_manager import get_browser_manager
+        mgr = get_browser_manager()
+        res = mgr.take_screenshot(full_page=full_page)
+        return res
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Screenshot error: {str(e)}")
+
+@app.post("/browser/close")
+async def api_close_browser():
+    """Closes any active browser session."""
+    try:
+        from browser.browser_tools import browser_close
+        return browser_close()
+    except Exception as e:
+        return {"success": False, "message": str(e)}
 
 if __name__ == "__main__":
     import uvicorn

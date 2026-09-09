@@ -270,12 +270,16 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: "schedule_reminder",
-    description: "Schedule a reminder. The time must be an absolute ISO 8601 formatted datetime (e.g. YYYY-MM-DDTHH:MM:SS) resolved using the current system time provided in the instructions.",
+    description: "Schedule a reminder or deferred autonomous task execution. The time must be an absolute ISO 8601 formatted datetime (e.g. YYYY-MM-DDTHH:MM:SS) resolved using the current system time provided in the instructions. Supports plain reminders (action_type='reminder') or autonomous tasks (e.g. action_type='send_email', 'open_app' with parameters in action_payload).",
     parameters: {
       type: "object",
       properties: {
-        datetime: { type: "string", description: "The absolute target date and time in ISO 8601 format (YYYY-MM-DDTHH:MM:SS) when the reminder should trigger." },
-        note: { type: "string", description: "The reminder note message." }
+        datetime: { type: "string", description: "The absolute target date and time in ISO 8601 format (YYYY-MM-DDTHH:MM:SS) when the reminder or task should trigger." },
+        note: { type: "string", description: "The reminder note message or task description (e.g. 'check the oven', 'send email to boss')." },
+        action_type: { type: "string", description: "The type of action to perform at trigger time: 'reminder' (default spoken reminder), 'send_email', 'open_app', or another companion tool." },
+        action_payload: { type: "object", description: "Optional parameters dictionary for the scheduled action (e.g. for send_email: {'to': 'email@example.com', 'subject': '...', 'body': '...'}; for open_app: {'app_name': 'spotify'})." },
+        category: { type: "string", description: "Optional category: 'work', 'health', 'personal', 'urgent', 'general'." },
+        recurrence: { type: "string", description: "Optional recurrence frequency: 'daily', 'weekly', 'monthly'." }
       },
       required: ["datetime", "note"]
     }
@@ -375,6 +379,293 @@ const TOOL_DECLARATIONS = [
         max_sources: { type: "integer", description: "The maximum number of web sources to crawl (default 20)" }
       },
       required: ["topic"]
+    }
+  },
+  {
+    name: "get_calendar_calendars",
+    description: "Retrieve the list of all accessible Google Calendars for the authenticated user, including their IDs, summary titles, and access roles.",
+    parameters: {
+      type: "object",
+      properties: {}
+    }
+  },
+  {
+    name: "get_calendar_events",
+    description: "Retrieve upcoming events from Google Calendar within a specific time window or matching a search query.",
+    parameters: {
+      type: "object",
+      properties: {
+        calendar_id: { type: "string", description: "ID of the calendar to query (defaults to 'primary')" },
+        time_min: { type: "string", description: "Start of time window in ISO 8601 format (e.g. '2026-09-09T09:00:00'). Defaults to current time." },
+        time_max: { type: "string", description: "Optional end of time window in ISO 8601 format (e.g. '2026-09-09T18:00:00')." },
+        max_results: { type: "integer", description: "Maximum number of events to return (default 15)." },
+        query: { type: "string", description: "Optional text query to filter events by title or description." }
+      }
+    }
+  },
+  {
+    name: "create_calendar_event",
+    description: "Create and schedule a new event on Google Calendar with optional attendees, location, and description.",
+    parameters: {
+      type: "object",
+      properties: {
+        summary: { type: "string", description: "Title or summary of the event." },
+        start_time: { type: "string", description: "Start time in ISO format (e.g. '2026-09-09T14:00:00')." },
+        end_time: { type: "string", description: "End time in ISO format (e.g. '2026-09-09T15:00:00')." },
+        description: { type: "string", description: "Optional notes or details for the event." },
+        location: { type: "string", description: "Optional location or virtual meeting link." },
+        attendees: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional list of attendee email addresses."
+        },
+        calendar_id: { type: "string", description: "Target calendar ID (defaults to 'primary')." }
+      },
+      required: ["summary", "start_time", "end_time"]
+    }
+  },
+  {
+    name: "update_calendar_event",
+    description: "Update an existing Google Calendar event's summary, times, description, location, or attendees.",
+    parameters: {
+      type: "object",
+      properties: {
+        event_id: { type: "string", description: "Unique ID of the event to update." },
+        summary: { type: "string", description: "New title or summary." },
+        start_time: { type: "string", description: "New start time in ISO format (e.g. '2026-09-09T14:00:00')." },
+        end_time: { type: "string", description: "New end time in ISO format (e.g. '2026-09-09T15:00:00')." },
+        description: { type: "string", description: "New description or notes." },
+        location: { type: "string", description: "New location." },
+        attendees: {
+          type: "array",
+          items: { type: "string" },
+          description: "New list of attendee emails."
+        },
+        calendar_id: { type: "string", description: "Target calendar ID (defaults to 'primary')." }
+      },
+      required: ["event_id"]
+    }
+  },
+  {
+    name: "delete_calendar_event",
+    description: "Delete an existing event from Google Calendar by ID.",
+    parameters: {
+      type: "object",
+      properties: {
+        event_id: { type: "string", description: "Unique ID of the event to delete." },
+        calendar_id: { type: "string", description: "Target calendar ID (defaults to 'primary')." }
+      },
+      required: ["event_id"]
+    }
+  },
+  {
+    name: "find_free_time",
+    description: "Find available free time slots between two times by querying Google Calendar free/busy availability.",
+    parameters: {
+      type: "object",
+      properties: {
+        time_min: { type: "string", description: "Start of search window in ISO format (e.g. '2026-09-09T09:00:00'). Defaults to current time." },
+        time_max: { type: "string", description: "End of search window in ISO format (e.g. '2026-09-09T18:00:00'). Defaults to 24 hours after time_min." },
+        duration_minutes: { type: "integer", description: "Minimum required duration of free slot in minutes (default 30)." },
+        calendar_ids: {
+          type: "array",
+          items: { type: "string" },
+          description: "List of calendar IDs to check for conflicts (default ['primary'])."
+        }
+      }
+    }
+  },
+  {
+    name: "browser_open",
+    description: "Launch or activate the Chromium web browser session.",
+    parameters: {
+      type: "object",
+      properties: {
+        headless: { type: "boolean", description: "True for invisible headless mode, false for visible desktop browser window. Defaults to settings." }
+      }
+    }
+  },
+  {
+    name: "browser_navigate",
+    description: "Navigate to a website URL. Automatically handles cookie banners, checks security protocols, and returns page title and interactive elements summary.",
+    parameters: {
+      type: "object",
+      properties: {
+        url: { type: "string", description: "The destination web address (e.g. 'https://example.com' or 'https://seethapoly.edu.in')." }
+      },
+      required: ["url"]
+    }
+  },
+  {
+    name: "browser_inspect",
+    description: "Inspect the active webpage structure to discover interactive elements, form fields, links, and content.",
+    parameters: {
+      type: "object",
+      properties: {
+        filter_role: { type: "string", description: "Optional filter: 'button', 'link', 'textbox', 'combobox', 'checkbox'." }
+      }
+    }
+  },
+  {
+    name: "browser_find",
+    description: "Find a specific UI element using DOM semantic resolution, falling back to Vision AI if standard selectors fail.",
+    parameters: {
+      type: "object",
+      properties: {
+        description: { type: "string", description: "Natural language description or label of the element to locate (e.g. 'Contact Us', 'Apply Online', 'Submit')." }
+      },
+      required: ["description"]
+    }
+  },
+  {
+    name: "browser_click",
+    description: "Click a button, link, tab, or interactive element on the page.",
+    parameters: {
+      type: "object",
+      properties: {
+        target: { type: "string", description: "Element ID (e.g. 'elem_3'), button text, link title, or label to click." },
+        role: { type: "string", description: "Optional accessible role ('button', 'link', 'tab')." }
+      },
+      required: ["target"]
+    }
+  },
+  {
+    name: "browser_fill",
+    description: "Fill an input field or textarea with text.",
+    parameters: {
+      type: "object",
+      properties: {
+        target: { type: "string", description: "Element ID, input label, placeholder, or name attribute." },
+        value: { type: "string", description: "The text value to enter into the field." }
+      },
+      required: ["target", "value"]
+    }
+  },
+  {
+    name: "browser_type",
+    description: "Type text sequentially into an element with realistic keystrokes.",
+    parameters: {
+      type: "object",
+      properties: {
+        target: { type: "string", description: "Target input or element." },
+        text: { type: "string", description: "The text to type." }
+      },
+      required: ["target", "text"]
+    }
+  },
+  {
+    name: "browser_select",
+    description: "Select an option from a dropdown or combobox.",
+    parameters: {
+      type: "object",
+      properties: {
+        target: { type: "string", description: "Dropdown element ID, label, or name." },
+        value: { type: "string", description: "The option label or value to select." }
+      },
+      required: ["target", "value"]
+    }
+  },
+  {
+    name: "browser_check",
+    description: "Check a checkbox or radio button on the active page.",
+    parameters: {
+      type: "object",
+      properties: {
+        target: { type: "string", description: "Checkbox label, name, or element ID." }
+      },
+      required: ["target"]
+    }
+  },
+  {
+    name: "browser_uncheck",
+    description: "Uncheck a checkbox on the active page.",
+    parameters: {
+      type: "object",
+      properties: {
+        target: { type: "string", description: "Checkbox label, name, or element ID." }
+      },
+      required: ["target"]
+    }
+  },
+  {
+    name: "browser_scroll",
+    description: "Scroll the current page.",
+    parameters: {
+      type: "object",
+      properties: {
+        direction: { type: "string", description: "Direction to scroll: 'down', 'up', 'top', or 'bottom'." },
+        amount: { type: "integer", description: "Scroll amount in pixels (default 500)." }
+      }
+    }
+  },
+  {
+    name: "browser_press",
+    description: "Press a keyboard key on the active webpage.",
+    parameters: {
+      type: "object",
+      properties: {
+        key: { type: "string", description: "Key name (e.g. 'Enter', 'Escape', 'Tab', 'ArrowDown')." }
+      },
+      required: ["key"]
+    }
+  },
+  {
+    name: "browser_screenshot",
+    description: "Capture a screenshot of the active browser page for analysis or debugging.",
+    parameters: {
+      type: "object",
+      properties: {
+        filename: { type: "string", description: "Optional custom filename (e.g. 'admission_form.png')." },
+        full_page: { type: "boolean", description: "True to capture entire scrollable page, false for visible viewport." }
+      }
+    }
+  },
+  {
+    name: "browser_extract",
+    description: "Extract cleaned text content from the current webpage or a specific section.",
+    parameters: {
+      type: "object",
+      properties: {
+        selector: { type: "string", description: "Optional CSS selector to extract text from a specific container." }
+      }
+    }
+  },
+  {
+    name: "browser_back",
+    description: "Navigate back in browser history.",
+    parameters: {
+      type: "object",
+      properties: {}
+    }
+  },
+  {
+    name: "browser_auto_fill_form",
+    description: "Autonomously inspect the page form, normalize field labels, retrieve stored user profile details (Name, Email, Phone, College, Roll Number, Department) from Super Brain memory, fill every field, and verify input values. If user asks to fill with random/test details, set allow_synthetic=true.",
+    parameters: {
+      type: "object",
+      properties: {
+        form_selector: { type: "string", description: "Optional ID or name of the target form if multiple forms exist." },
+        allow_synthetic: { type: "boolean", description: "Set to true if user authorized filling missing fields with synthetic test data (e.g. 'fill with random details'). Defaults to false." }
+      }
+    }
+  },
+  {
+    name: "browser_submit",
+    description: "Submit a completed web form after validating fields and checking for CAPTCHA. Consequential action.",
+    parameters: {
+      type: "object",
+      properties: {
+        form_selector: { type: "string", description: "Optional ID or name of the form to submit." },
+        submit_button: { type: "string", description: "Optional label or ID of the submit button (defaults to 'Submit')." }
+      }
+    }
+  },
+  {
+    name: "browser_close",
+    description: "Close the active browser session.",
+    parameters: {
+      type: "object",
+      properties: {}
     }
   }
 ];

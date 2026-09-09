@@ -36,7 +36,7 @@ toolDispatcher.syncMetadata();
 
 // Tools that require user confirmation before executing
 // Tools that require user confirmation before executing
-const WARNING_TOOLS = new Set(['write_file', 'close_app', 'manage_file', 'send_email', 'reply_email', 'send_whatsapp_message']);
+const WARNING_TOOLS = new Set(['write_file', 'close_app', 'manage_file', 'send_email', 'reply_email', 'send_whatsapp_message', 'browser_submit']);
 
 // Human-readable labels for tool activity shown in the developer log
 const TOOL_LABELS = {
@@ -73,6 +73,34 @@ const TOOL_LABELS = {
   research_topic:         '🔍 Researching Topic',
   news_digest:            '📰 Building News Digest',
   multi_page_research:    '📚 Performing Deep Research',
+
+  // Google Calendar
+  get_calendar_calendars: '📅 Fetching Calendars',
+  get_calendar_events:    '📅 Querying Events',
+  create_calendar_event:  '📅 Booking Event',
+  update_calendar_event:  '📅 Updating Event',
+  delete_calendar_event:  '🗑️ Deleting Event',
+  find_free_time:         '⏳ Calculating Free Time',
+
+  // Browser Automation
+  browser_open:           '🌐 Launching Browser',
+  browser_navigate:       '🌐 Navigating Website',
+  browser_inspect:        '🔍 Inspecting Page',
+  browser_find:           '🎯 Finding Element',
+  browser_click:          '👆 Clicking Element',
+  browser_fill:           '✍️ Filling Field',
+  browser_type:           '⌨️ Typing Text',
+  browser_select:         '📋 Selecting Option',
+  browser_check:          '☑️ Checking Box',
+  browser_uncheck:        '⬜ Unchecking Box',
+  browser_scroll:         '📜 Scrolling Page',
+  browser_press:          '⌨️ Pressing Key',
+  browser_screenshot:     '📸 Taking Screenshot',
+  browser_extract:        '📄 Extracting Content',
+  browser_back:           '⬅️ Navigating Back',
+  browser_auto_fill_form: '🧠 Auto-filling Form',
+  browser_submit:         '🚀 Submitting Form',
+  browser_close:          '❌ Closing Browser',
 };
 
 // ─── Dom Elements ─────────────────────────────────────────────────────────────
@@ -534,6 +562,9 @@ async function initApp() {
 
   // Set up Notes & Reminders system and listeners
   setupNotesAndReminders();
+
+  // Set up Super Brain Knowledge Graph Visualizer
+  setupKnowledgeGraphVisualizer();
 
   orbController.updateState('idle');
 }
@@ -1878,34 +1909,148 @@ function setupNotesAndReminders() {
     reminders.forEach(rem => {
       const remTime = new Date(rem.datetime);
       if (remTime <= now && !triggeredReminderIds.has(rem.id)) {
-        triggerReminder(rem);
+        triggeredReminderIds.add(rem.id);
+        completeReminderOnBackend(rem.id);
+        handleFiredNotification({
+          id: rem.id,
+          note: rem.note,
+          action_type: rem.action_type || 'reminder',
+          action_payload: rem.action_payload,
+          spoken_announcement: rem.action_type && rem.action_type !== 'reminder' 
+            ? `The scheduled task to ${rem.note} has been executed.` 
+            : `Excuse me sir, this is your reminder: ${rem.note}.`
+        });
       }
     });
   }
 
-  function triggerReminder(rem) {
-    triggeredReminderIds.add(rem.id);
-    
-    if (triggeredReminderText) {
-      triggeredReminderText.innerText = rem.note;
+  async function pollReminderNotifications() {
+    try {
+      const res = await fetch(`${BACKEND_URL}/reminders/notifications`);
+      if (res.ok) {
+        const data = await res.json();
+        const notifications = data.notifications || [];
+        for (const notif of notifications) {
+          if (!triggeredReminderIds.has(notif.id)) {
+            triggeredReminderIds.add(notif.id);
+            handleFiredNotification(notif);
+          }
+        }
+      }
+    } catch (e) {
+      // Backend may be reloading or busy
     }
-    if (triggeredReminderBackdrop) {
-      triggeredReminderBackdrop.classList.add('open');
+  }
+
+  function handleFiredNotification(notif) {
+    const isEmail = notif.action_type === 'send_email';
+    const isAction = notif.action_type && notif.action_type !== 'reminder';
+    const announcement = notif.spoken_announcement || (isEmail ? `The scheduled email regarding '${notif.note}' has been sent.` : (isAction ? `The scheduled task to ${notif.note} has been executed.` : `Excuse me sir, this is your reminder: ${notif.note}.`));
+
+    // 1. Interrupt active conversation and announce via Gemini Live native voice
+    let spokenByAi = false;
+    if (chatManager && chatManager.isSessionActive) {
+      spokenByAi = chatManager.injectInterruptiveAnnouncement(
+        announcement,
+        notif.note,
+        notif.action_type
+      );
     }
-    
-    completeReminderOnBackend(rem.id);
-    playReminderSound();
-    vocalizeReminder(rem.note);
-    
+
+    // 2. Play luxury harmonic chime if AI voice session is idle
+    if (!spokenByAi) {
+      playLuxuryNotificationChime();
+      vocalizeReminder(announcement);
+    }
+
+    // 3. Show Quiet Luxury floating notification toast
+    showReminderToast(notif);
+
+    // 4. Render message in chat feed
     if (chatPanel) {
+      const title = isEmail ? '✉️ Scheduled Email Sent' : (isAction ? '⚡ Scheduled Task Completed' : '⏰ Reminder Due');
       const msg = {
-        id: `reminder-${rem.id}`,
+        id: `reminder-${notif.id}-${Date.now()}`,
         sender: 'assistant',
-        text: `⏰ [REMINDER] You asked me to remind you: "${rem.note}"`,
+        text: `**${title}**\n\n${announcement}`,
         timestamp: new Date().toLocaleTimeString()
       };
-      chatPanel.renderMessage(msg, true);
+      chatPanel.renderMessage(msg, false);
     }
+
+    // 5. Refresh reminder list UI
+    loadReminders();
+  }
+
+  function showReminderToast(notif) {
+    let container = document.getElementById('reminder-toast-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'reminder-toast-container';
+      container.className = 'reminder-toast-container';
+      document.body.appendChild(container);
+    }
+
+    const toast = document.createElement('div');
+    toast.className = 'reminder-toast';
+
+    const isEmail = notif.action_type === 'send_email';
+    const isAction = notif.action_type && notif.action_type !== 'reminder';
+    const tagText = isEmail ? '✉️ Scheduled Email' : (isAction ? '⚡ Scheduled Task' : '⏰ Reminder');
+    const bodyText = notif.spoken_announcement || notif.note;
+
+    toast.innerHTML = `
+      <div class="reminder-toast-header">
+        <div class="reminder-toast-tag">${tagText}</div>
+        <button class="reminder-toast-close" title="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="reminder-toast-body">${bodyText}</div>
+      <div class="reminder-toast-actions">
+        <button class="reminder-toast-btn snooze" data-id="${notif.id}">Snooze 5m</button>
+        <button class="reminder-toast-btn dismiss" data-id="${notif.id}">Dismiss</button>
+      </div>
+    `;
+
+    const closeBtn = toast.querySelector('.reminder-toast-close');
+    const snoozeBtn = toast.querySelector('.reminder-toast-btn.snooze');
+    const dismissBtn = toast.querySelector('.reminder-toast-btn.dismiss');
+
+    const removeToast = () => {
+      toast.classList.remove('show');
+      setTimeout(() => toast.remove(), 400);
+    };
+
+    if (closeBtn) closeBtn.addEventListener('click', removeToast);
+    if (dismissBtn) dismissBtn.addEventListener('click', removeToast);
+    if (snoozeBtn) {
+      snoozeBtn.addEventListener('click', async () => {
+        try {
+          await fetch(`${BACKEND_URL}/tool`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tool: 'snooze_reminder',
+              args: { id: String(notif.id), minutes: 5 }
+            })
+          });
+          loadReminders();
+        } catch (e) {
+          console.warn("Error snoozing reminder:", e);
+        }
+        removeToast();
+      });
+    }
+
+    container.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add('show'));
+
+    setTimeout(() => {
+      if (toast.parentElement) {
+        removeToast();
+      }
+    }, 10000);
   }
 
   if (triggeredReminderDismiss) {
@@ -1920,32 +2065,45 @@ function setupNotesAndReminders() {
     loadReminders();
   }, 5000);
 
+  setInterval(() => {
+    pollReminderNotifications();
+  }, 2500);
+
   window.MeikoNotes = {
     loadNotes,
-    loadReminders
+    loadReminders,
+    pollReminderNotifications
   };
 
   loadNotes();
   loadReminders();
+  pollReminderNotifications();
 }
 
-function playReminderSound() {
+function playLuxuryNotificationChime() {
   try {
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const oscillator = audioCtx.createOscillator();
-    const gainNode = audioCtx.createGain();
-    
-    oscillator.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-    
-    oscillator.type = 'sine';
-    oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
-    gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
-    
-    oscillator.start();
-    oscillator.stop(audioCtx.currentTime + 0.3);
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    const ctx = new AudioContextClass();
+    const now = ctx.currentTime;
+    [523.25, 783.99].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(0.12, now + 0.05 + i * 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+      
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      
+      osc.start(now + i * 0.04);
+      osc.stop(now + 0.9);
+    });
   } catch (e) {
-    console.warn("Failed to play audio chime:", e);
+    console.warn("Failed to play luxury audio chime:", e);
   }
 }
 
@@ -1953,7 +2111,7 @@ function vocalizeReminder(note) {
   try {
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(`Excuse me, but you asked me to remind you to: ${note}`);
+      const utterance = new SpeechSynthesisUtterance(note);
       const voices = window.speechSynthesis.getVoices();
       const englishVoice = voices.find(voice => voice.lang.startsWith('en'));
       if (englishVoice) {
@@ -1964,6 +2122,202 @@ function vocalizeReminder(note) {
   } catch (e) {
     console.warn("Failed to synthesize reminder vocalization:", e);
   }
+}
+
+// ─── Super Brain Knowledge Graph Visualizer ─────────────────────────────────
+let brainGraphVisualizer = null;
+let cachedGraphData = null;
+
+function setupKnowledgeGraphVisualizer() {
+  const floatingBtn = document.getElementById('floating-brain-btn');
+  const modal = document.getElementById('brain-graph-modal');
+  const closeBtn = document.getElementById('graph-close-btn');
+  const canvas = document.getElementById('brain-graph-canvas');
+  const statsLabel = document.getElementById('graph-modal-stats');
+  const badgeCount = document.getElementById('brain-nodes-count');
+  const filterPills = document.querySelectorAll('.graph-filter-pill');
+  const searchInput = document.getElementById('graph-search-input');
+  
+  const zoomInBtn = document.getElementById('graph-zoom-in-btn');
+  const zoomOutBtn = document.getElementById('graph-zoom-out-btn');
+  const resetBtn = document.getElementById('graph-reset-btn');
+
+  const inspector = document.getElementById('graph-inspector-drawer');
+  const inspectorCloseBtn = document.getElementById('inspector-close-btn');
+  const inspectorBadge = document.getElementById('inspector-badge');
+  const inspectorTitle = document.getElementById('inspector-title');
+  const inspectorMeta = document.getElementById('inspector-meta');
+  const inspectorContent = document.getElementById('inspector-content');
+  const inspectorNeighborsCount = document.getElementById('inspector-neighbors-count');
+  const inspectorNeighborsList = document.getElementById('inspector-neighbors-list');
+
+  if (!floatingBtn || !modal || !canvas) return;
+
+  // Initialize visualizer instance
+  if (window.GraphVisualizer) {
+    brainGraphVisualizer = new window.GraphVisualizer(canvas, {
+      onNodeClick: (node) => {
+        openInspector(node);
+      }
+    });
+  }
+
+  function openInspector(node) {
+    if (!inspector) return;
+    inspector.classList.remove('hidden');
+
+    if (inspectorBadge) {
+      const typeLabel = node.group ? node.group.toUpperCase() : 'NODE';
+      const sub = node.subType ? ` • ${node.subType.toUpperCase()}` : '';
+      inspectorBadge.textContent = `${typeLabel}${sub}`;
+      inspectorBadge.style.color = node.color || 'var(--accent-primary)';
+      inspectorBadge.style.borderColor = node.color || 'var(--accent-primary)';
+    }
+
+    if (inspectorTitle) {
+      inspectorTitle.textContent = node.label || 'Unnamed Node';
+    }
+
+    if (inspectorMeta) {
+      const timeStr = node.timestamp ? `Timestamp: ${node.timestamp.slice(0, 19).replace('T', ' ')}` : '';
+      const mentionStr = node.mentionCount ? `Mentions: ${node.mentionCount}` : '';
+      const impStr = node.importance ? `Importance: ${node.importance}/10` : '';
+      inspectorMeta.textContent = [impStr, mentionStr, timeStr].filter(Boolean).join(' • ');
+    }
+
+    if (inspectorContent) {
+      inspectorContent.textContent = node.fullContent || node.description || 'No additional content available.';
+    }
+
+    if (inspectorNeighborsList && inspectorNeighborsCount) {
+      inspectorNeighborsList.innerHTML = '';
+      const neighbors = Array.from(node.neighbors || []);
+      inspectorNeighborsCount.textContent = neighbors.length;
+
+      if (neighbors.length === 0) {
+        inspectorNeighborsList.innerHTML = '<div style="font-size: 0.8rem; color: var(--text-dim); font-style: italic;">No direct connections</div>';
+      } else {
+        neighbors.forEach(neigh => {
+          const chip = document.createElement('div');
+          chip.className = 'neighbor-chip';
+          chip.innerHTML = `
+            <span class="neighbor-chip-label">${neigh.label}</span>
+            <span class="neighbor-chip-type" style="color: ${neigh.color};">${neigh.group}</span>
+          `;
+          chip.addEventListener('click', () => {
+            openInspector(neigh);
+          });
+          inspectorNeighborsList.appendChild(chip);
+        });
+      }
+    }
+  }
+
+  function closeInspector() {
+    if (inspector) inspector.classList.add('hidden');
+  }
+
+  if (inspectorCloseBtn) {
+    inspectorCloseBtn.addEventListener('click', closeInspector);
+  }
+
+  async function fetchAndRenderGraph() {
+    try {
+      if (statsLabel) statsLabel.textContent = 'Mapping Super Brain neural network...';
+      const backendUrl = (typeof toolDispatcher !== 'undefined' && toolDispatcher.backendUrl) ? toolDispatcher.backendUrl : BACKEND_URL;
+      const resp = await fetch(`${backendUrl}/brain/graph`);
+      const data = await resp.json();
+
+      if (data && data.success && data.graph) {
+        cachedGraphData = data.graph;
+        if (brainGraphVisualizer) {
+          brainGraphVisualizer.setData(data.graph);
+        }
+
+        const totalNodes = data.graph.nodes ? data.graph.nodes.length : 0;
+        const totalLinks = data.graph.links ? data.graph.links.length : 0;
+        
+        if (badgeCount) badgeCount.textContent = totalNodes;
+        if (statsLabel) {
+          statsLabel.textContent = `${totalNodes} nodes • ${totalLinks} connections`;
+        }
+      }
+    } catch (err) {
+      console.error('[!] Failed to load Super Brain graph:', err);
+      if (statsLabel) statsLabel.textContent = 'Failed to load graph data.';
+    }
+  }
+
+  // Pre-fetch node count for badge
+  async function updateBadgeCount() {
+    try {
+      const backendUrl = (typeof toolDispatcher !== 'undefined' && toolDispatcher.backendUrl) ? toolDispatcher.backendUrl : BACKEND_URL;
+      const resp = await fetch(`${backendUrl}/brain/stats`);
+      const data = await resp.json();
+      if (data && data.success && data.stats) {
+        const total = (data.stats.memories || 0) + (data.stats.notes || 0) + (data.stats.entities || 0) + (data.stats.active_reminders || 0);
+        if (badgeCount) badgeCount.textContent = total;
+      }
+    } catch (e) {}
+  }
+  updateBadgeCount();
+
+  // Floating button opens modal
+  floatingBtn.addEventListener('click', () => {
+    modal.classList.remove('hidden');
+    if (brainGraphVisualizer) {
+      brainGraphVisualizer.resize();
+    }
+    fetchAndRenderGraph();
+  });
+
+  // Close button & Esc key
+  closeBtn.addEventListener('click', () => {
+    modal.classList.add('hidden');
+    closeInspector();
+    if (brainGraphVisualizer) {
+      brainGraphVisualizer.stopSimulation();
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+      modal.classList.add('hidden');
+      closeInspector();
+      if (brainGraphVisualizer) {
+        brainGraphVisualizer.stopSimulation();
+      }
+    }
+  });
+
+  // Filter Pills
+  filterPills.forEach(pill => {
+    pill.addEventListener('click', () => {
+      filterPills.forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      const filter = pill.getAttribute('data-filter') || 'all';
+      if (brainGraphVisualizer) {
+        brainGraphVisualizer.setCategoryFilter(filter);
+      }
+    });
+  });
+
+  // Search input
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      if (brainGraphVisualizer) {
+        brainGraphVisualizer.setSearchQuery(e.target.value);
+      }
+    });
+  }
+
+  // Zoom controls
+  if (zoomInBtn) zoomInBtn.addEventListener('click', () => brainGraphVisualizer && brainGraphVisualizer.zoomIn());
+  if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => brainGraphVisualizer && brainGraphVisualizer.zoomOut());
+  if (resetBtn) resetBtn.addEventListener('click', () => brainGraphVisualizer && brainGraphVisualizer.resetView());
+
+  // Expose global refresher
+  window.refreshSuperBrainGraph = fetchAndRenderGraph;
 }
 
 // ─── Co-Presenter Mode Functions (Hands-Free) ─────────────────────────────────

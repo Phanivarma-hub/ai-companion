@@ -2,7 +2,7 @@ import os
 import json
 import urllib.request
 import urllib.error
-from typing import Dict, Any, Optional
+from typing import Dict, Any, List, Optional
 
 FALLBACK_MODELS = [
     "gemini-3.6-flash",
@@ -18,8 +18,6 @@ def call_gemini_api(prompt: str, system_instruction: str = None, response_schema
     
     # Clean up the API key (trim whitespaces/quotes)
     api_key = api_key.strip().strip('"').strip("'")
-    
-    # Log url with masked key for debugging
     masked_key = api_key[:6] + "..." + api_key[-4:] if len(api_key) > 10 else "invalid_key"
 
     contents = {
@@ -51,8 +49,6 @@ def call_gemini_api(prompt: str, system_instruction: str = None, response_schema
     last_error = None
     for model in FALLBACK_MODELS:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-        print(f"[*] Calling Gemini REST API endpoint: https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={masked_key}")
-        
         req = urllib.request.Request(
             url,
             data=payload,
@@ -70,17 +66,12 @@ def call_gemini_api(prompt: str, system_instruction: str = None, response_schema
                 err_body = he.read().decode("utf-8")
             except Exception:
                 err_body = "(could not read response body)"
-            print(f"[!] Gemini REST API call failed for '{model}' with HTTP Error {he.code}: {he.reason}. Response body: {err_body}")
             last_error = ValueError(f"Gemini API ({model}) returned HTTP Error {he.code}: {he.reason}. Body: {err_body}")
-            
-            # If quota exhausted (429), model not found (404), or service overloaded (500/503), attempt next fallback model
             if he.code in (429, 404, 500, 503):
-                print(f"[*] Model '{model}' hit status ({he.code}). Falling back to next available model...")
                 continue
             else:
                 raise last_error
         except Exception as e:
-            print(f"[!] Gemini REST API call for '{model}' failed with unexpected error: {str(e)}")
             last_error = e
             continue
 
@@ -90,7 +81,8 @@ def call_gemini_api(prompt: str, system_instruction: str = None, response_schema
 
 def classify_message_for_memory(message: str) -> Dict[str, Any]:
     """
-    Classifies a user message to check if it contains long-term valuable memories.
+    Classifies a user message to extract any long-term valuable memories.
+    Supports extracting multiple distinct facts/preferences from one utterance.
     """
     system_instruction = (
         "You are an intelligent memory classifier for an AI personal assistant. "
@@ -109,34 +101,55 @@ def classify_message_for_memory(message: str) -> Dict[str, Any]:
         "properties": {
             "save": {
                 "type": "BOOLEAN",
-                "description": "True if the message contains information of long-term value to store."
+                "description": "True if the message contains one or more items of long-term value to store."
             },
-            "category": {
-                "type": "STRING",
-                "enum": ["preference", "project", "goal", "identity", "habit", "fact"],
-                "description": "Category categorization."
-            },
-            "key": {
-                "type": "STRING",
-                "description": "Snake_case description of memory topic (e.g. 'favorite_language', 'career_goal')."
-            },
-            "value": {
-                "type": "STRING",
-                "description": "The exact summarized memory content."
-            },
-            "importance": {
-                "type": "INTEGER",
-                "description": "Importance score from 1-10."
+            "memories": {
+                "type": "ARRAY",
+                "description": "List of distinct memories extracted from the message.",
+                "items": {
+                    "type": "OBJECT",
+                    "properties": {
+                        "category": {
+                            "type": "STRING",
+                            "enum": ["preference", "project", "goal", "identity", "habit", "fact"],
+                            "description": "Category categorization."
+                        },
+                        "key": {
+                            "type": "STRING",
+                            "description": "Snake_case description of memory topic (e.g. 'favorite_language', 'career_goal')."
+                        },
+                        "value": {
+                            "type": "STRING",
+                            "description": "The exact summarized memory content."
+                        },
+                        "importance": {
+                            "type": "INTEGER",
+                            "description": "Importance score from 1-10."
+                        }
+                    },
+                    "required": ["category", "key", "value", "importance"]
+                }
             }
         },
-        "required": ["save", "category", "key", "value", "importance"]
+        "required": ["save", "memories"]
     }
     
     prompt = f"User message: \"{message}\""
     
     try:
         response_text = call_gemini_api(prompt, system_instruction, response_schema)
-        return json.loads(response_text)
+        data = json.loads(response_text)
+        
+        # Populate backwards-compatible top-level keys if memories list exists
+        memories = data.get("memories", [])
+        if memories and len(memories) > 0:
+            first = memories[0]
+            data["category"] = first.get("category", "fact")
+            data["key"] = first.get("key", "")
+            data["value"] = first.get("value", "")
+            data["importance"] = first.get("importance", 5)
+            
+        return data
     except Exception as e:
         print(f"[!] Error in classify_message_for_memory: {str(e)}")
-        return {"save": False, "category": "fact", "key": "", "value": "", "importance": 1}
+        return {"save": False, "memories": [], "category": "fact", "key": "", "value": "", "importance": 1}

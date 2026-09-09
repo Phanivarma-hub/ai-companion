@@ -480,8 +480,11 @@
     </div>
   </div>
 
-  <!-- Triggered Reminder Alert Modal -->
-  <div class="tool-modal-backdrop" id="triggered-reminder-backdrop">
+  <!-- Floating Reminder / Scheduled Task Toast Container (Quiet Luxury) -->
+  <div class="reminder-toast-container" id="reminder-toast-container"></div>
+
+  <!-- Legacy Triggered Reminder Alert Modal (Hidden - replaced by quiet luxury toast & vocal reminder) -->
+  <div class="tool-modal-backdrop" id="triggered-reminder-backdrop" style="display: none !important;">
     <div class="tool-modal triggered-reminder-modal" style="width: 380px; max-width: 95%; text-align: center; border: 1px solid var(--accent-primary); box-shadow: 0 0 30px var(--accent-glow-primary);">
       <div class="reminder-alert-icon" style="margin-bottom: 12px;">
         <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--accent-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
@@ -563,8 +566,83 @@
     </div>
   </div>
 
+  <!-- Floating Brain Graph Pill -->
+  <button class="floating-brain-pill" id="floating-brain-btn" title="Open Super Brain Knowledge Graph">
+    <span class="brain-pill-icon">🧠</span>
+    <span class="brain-pill-text">Brain Graph</span>
+    <span class="brain-pill-badge" id="brain-nodes-count">0</span>
+  </button>
+
+  <!-- Full-Screen Knowledge Graph Modal -->
+  <div class="brain-graph-modal hidden" id="brain-graph-modal">
+    <!-- Top Header Bar -->
+    <div class="graph-modal-header">
+      <div class="graph-header-left">
+        <div class="graph-title-block">
+          <span class="graph-brand-icon">🧠</span>
+          <div>
+            <h2 class="graph-modal-title">Super Brain Knowledge Graph</h2>
+            <div class="graph-modal-stats" id="graph-modal-stats">Loading nodes & connections...</div>
+          </div>
+        </div>
+
+        <!-- Filter Pills -->
+        <div class="graph-filter-pills" id="graph-filter-pills">
+          <button class="graph-filter-pill active" data-filter="all">All</button>
+          <button class="graph-filter-pill" data-filter="projects">Projects</button>
+          <button class="graph-filter-pill" data-filter="entity">Entities</button>
+          <button class="graph-filter-pill" data-filter="note">Notes</button>
+          <button class="graph-filter-pill" data-filter="memory">Memories</button>
+          <button class="graph-filter-pill" data-filter="reminder">Reminders</button>
+        </div>
+      </div>
+
+      <div class="graph-header-right">
+        <!-- Search Input -->
+        <div class="graph-search-box">
+          <svg class="graph-search-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="text" id="graph-search-input" placeholder="Search nodes...">
+        </div>
+
+        <!-- Zoom Controls -->
+        <div class="graph-zoom-controls">
+          <button class="graph-tool-btn" id="graph-zoom-in-btn" title="Zoom In">+</button>
+          <button class="graph-tool-btn" id="graph-zoom-out-btn" title="Zoom Out">&minus;</button>
+          <button class="graph-tool-btn" id="graph-reset-btn" title="Reset View">&#x21bb;</button>
+        </div>
+
+        <button class="graph-close-btn" id="graph-close-btn" title="Close Graph (Escape)">&times;</button>
+      </div>
+    </div>
+
+    <!-- Canvas Viewport -->
+    <div class="graph-canvas-container" id="graph-canvas-container">
+      <canvas id="brain-graph-canvas"></canvas>
+    </div>
+
+    <!-- Sliding Inspector Drawer (Right Side) -->
+    <div class="graph-inspector-drawer hidden" id="graph-inspector-drawer">
+      <div class="inspector-header">
+        <div class="inspector-type-badge" id="inspector-badge">Entity</div>
+        <button class="inspector-close-btn" id="inspector-close-btn">&times;</button>
+      </div>
+      <div class="inspector-body">
+        <h3 class="inspector-title" id="inspector-title">Node Title</h3>
+        <div class="inspector-meta" id="inspector-meta"></div>
+        <div class="inspector-content" id="inspector-content">Node details...</div>
+        
+        <div class="inspector-connections-section">
+          <div class="inspector-section-label">Connected Neighbors (<span id="inspector-neighbors-count">0</span>)</div>
+          <div class="inspector-neighbors-list" id="inspector-neighbors-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- VoicePoweredOrb React Bundle -->
   <script src="dist/orb-bundle.js"></script>
+  <!-- Knowledge Graph Visualizer -->
+  <script src="ui/graph_visualizer.js"></script>
   <!-- Bootstrapping with main Javascript file -->
   <script type="module" src="app.js"></script>
 </body>

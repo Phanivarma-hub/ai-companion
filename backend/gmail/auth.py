@@ -10,7 +10,8 @@ os.environ['OAUTHLIB_INSECURE_TRANSPORT'] = '1'
 SCOPES = [
     'https://www.googleapis.com/auth/gmail.send',
     'https://www.googleapis.com/auth/gmail.readonly',
-    'https://www.googleapis.com/auth/gmail.modify'
+    'https://www.googleapis.com/auth/gmail.modify',
+    'https://www.googleapis.com/auth/calendar'
 ]
 
 from config import config_manager
@@ -65,8 +66,7 @@ def get_login_url(redirect_uri: str = REDIRECT_URI) -> str:
     # access_type='offline' and prompt='consent' are crucial to receive a refresh token.
     auth_url, state = flow.authorization_url(
         access_type='offline',
-        prompt='consent',
-        include_granted_scopes='true'
+        prompt='consent'
     )
     # Save code_verifier mapped by state for token exchange step
     oauth_session_store[state] = flow.code_verifier

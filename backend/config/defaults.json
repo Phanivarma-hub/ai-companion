@@ -13,6 +13,13 @@
   "language": "tenglish",
   "proactive_enabled": true,
   "proactive_idle_minutes": 45,
-  "proactive_cooldown_minutes": 60
+  "proactive_cooldown_minutes": 60,
+  "browser_headless": false,
+  "browser_timeout": 30000,
+  "browser_max_retries": 3,
+  "browser_screenshots": true,
+  "browser_viewport_width": 1280,
+  "browser_viewport_height": 720,
+  "browser_allowed_domains": ""
 }
 

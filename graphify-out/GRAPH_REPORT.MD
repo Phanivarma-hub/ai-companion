@@ -15,6 +15,33 @@ A **Master Tenglish Language Engine & Dynamic Language Switcher** has been fully
 
 ---
 
+### Super Brain Memory, Notes & Reminders Architecture [NEW]:
+* **`backend/brain/brain_db.py` [NEW]**: Central SQLite engine (`backend/data/brain.db`) running with `sqlite-vec` vector extension (`vec0`) and SQLite Full-Text Search (`FTS5`). Provides high-speed relational storage, automatic FTS sync triggers, and 768-dimensional cosine vector indexes across memories and notes.
+* **`backend/brain/embedding_engine.py` [NEW]**: REST embedding engine utilizing Google Gemini `models/gemini-embedding-2` with `outputDimensionality: 768`. Includes LRU caching (256 items) and rate-limiting throttles to prevent quota exhaustion.
+* **`backend/brain/entity_extractor.py` [NEW]**: Structured knowledge extractor powered by Gemini Flash JSON schemas. Automatically extracts named entities (person, project, technology, topic, concept, org, location) and directional relational edges (works_on, uses, knows, related_to, part_of, depends_on).
+* **`backend/brain/knowledge_graph.py` [NEW]**: Node & edge graph manager. Tracks mention frequencies, co-occurrences, relationship strengths, and graph traversals.
+* **`backend/brain/retrieval_engine.py` [NEW]**: Production Hybrid Search engine combining vector semantic search (`vec0` cosine similarity) and lexical matching (`FTS5` BM25) synthesized via Reciprocal Rank Fusion (RRF with $k=60$). Provides unified `search_all` across memories, notes, and entities.
+* **`backend/brain/reranker.py` [NEW]**: Post-retrieval LLM relevance scorer using Gemini Flash to evaluate and rerank candidate items on a 0.0–10.0 scale.
+* **`backend/brain/context_builder.py` [NEW]**: Token-aware context compiler enforcing a strict token budget (~2,000 tokens) to construct rich markdown context blocks (User Identity, Preferences, Knowledge Graph top entities, contextual memories, upcoming reminders, recent notes) for prompt injection.
+* **`backend/brain/reminder_scheduler.py` [NEW]**: Thread-safe `APScheduler` background scheduler evaluating due reminders every 30s, handling recurrence (daily/weekly/monthly), and pushing to an in-memory notification queue.
+* **`backend/brain/migrator.py` [NEW]**: Non-destructive data migrator that transforms legacy `facts.json`, `preferences.json`, `notes/*.md`, and `reminders.json` into vector-embedded BrainDB records with idempotency lock.
+* **`backend/brain/brain_tools.py` [NEW]**: Gemini assistant tool handlers exposing `search_knowledge`, `get_entity_info`, `get_related_notes`, and `snooze_reminder`.
+* **`backend/memory/memory_manager.py` [OVERHAULED]**: Rewritten to run directly on `BrainDB`, auto-vectorize new memories, perform continuous entity extraction on incoming conversations, and inject structured context.
+* **`backend/memory/memory_classifier.py` [UPDATED]**: Upgraded to support multi-memory extraction from a single utterance with granular importance scoring.
+* **`backend/notes/note_manager.py` [OVERHAULED]**: Unified notes system with hybrid search, vector embeddings, entity extraction, and dual-sync disk backup.
+* **`backend/notes/reminder_manager.py` [OVERHAULED]**: Advanced reminder manager supporting recurring rules (`daily`, `weekly`, `monthly`), categorization, and snooze functionality.
+* **`backend/notes/reminder_tools.py` [UPDATED]**: Updated tool schemas and wrappers for recurrence, categories, snooze, and completion.
+* **`backend/tool_registry.py` [UPDATED]**: Registered 4 new Super Brain tools and updated function calling schemas for memory, notes, and reminders.
+* **`backend/brain/brain_graph_exporter.py` [NEW]**: Full-graph network compiler exporting nodes (entities, memories, notes, reminders) with color coding, sizing, explicit relations, and vector proximity similarity links.
+* **`backend/main.py` [UPDATED]**: Added `GET /brain/graph` endpoint for network visualization.
+* **`renderer/ui/graph_visualizer.js` [OVERHAULED & STABILIZED]**: High-performance 2D HTML5 Canvas force-directed physics engine featuring Obsidian-style simulation. Overhauled with an exponential alpha cooling schedule (`alpha: 1.0 -> 0.002`), softened Coulomb repulsion eliminating $1/r^2$ explosive singularities, strict velocity clamping (`maxVelocity: 6.0`), collision velocity damping, and golden-angle phyllotaxis initial distribution. Provides an expansive, organic "Massive Brain" neural layout that gracefully settles and completely freezes in resting state to eliminate jitter and background CPU drain, while supporting gentle interactive reheating on node drag, responsive search/filter fading, and instant connection illumination on hover.
+* **`renderer/index.html` [UPDATED]**: Added floating action pill button (`#floating-brain-btn`), full-screen immersive graph modal overlay (`#brain-graph-modal`), category filter pills, search input, and sliding inspector drawer.
+* **`renderer/css/style.css` [UPDATED]**: Styled floating action pill, full-screen glassmorphic viewport, category filters, zoom controls, and sliding node details inspector drawer in Quiet Luxury Dark aesthetic.
+* **`renderer/app.js` [UPDATED]**: Integrated `setupKnowledgeGraphVisualizer()`, dynamic data fetching from `/brain/graph`, node click inspector rendering, search filtering, badge count tracking, and automatic simulation pause on modal dismissal (`stopSimulation()`).
+* **`backend/brain/populate_projects_knowledge.py` [NEW / EXECUTED]**: Ingested all 10 major software engineering projects and subsystems into BrainDB (13 project entities, 54 technologies, 108 relational edges, 10 vector-embedded architecture notes, and 11 core memories) linking Phani as lead architect and connecting project-to-tech and subsystem-to-platform edges.
+
+---
+
 ### Tenglish Language & Switching Components [NEW / UPDATED]:
 * **`backend/config/defaults.json` & `backend/config/settings.json` [UPDATED]**: Added default configuration `"language": "tenglish"`.
 * **`backend/config/config_manager.py` [UPDATED]**: Added `language` to default schemas and safety fallback defaults.
@@ -203,4 +230,93 @@ A **Master Tenglish Language Engine & Dynamic Language Switcher** has been fully
 * **`backend/personality/personality_manager.py` [UPDATED]**: Updated the final recency directive (`FINAL ABSOLUTE OPERATIONAL DIRECTIVE - RESPONSE DEPTH & MANDATORY TERMINATION RULE`) to clarify that the mandatory stopping rule only applies *after* delivering a complete, rich, and thorough explanation, preventing the model from confusing "stop immediately" with "give minimal output".
 * **`backend/tool_dispatcher.py` [UPDATED]**: Revised tool completion `_instruction` to prompt the assistant to deliver thorough results with full context and explanations before stopping.
 * **`renderer/ai/gemini-client.js` [UPDATED]**: Injected `temperature: 0.7` into the Live API `generationConfig` setup payload to foster richer, more natural, and more expansive dialogue generation.
+
+---
+
+### Autonomous Conversational Reminder & Scheduled Task Execution Engine [NEW / OVERHAULED]:
+* **`backend/brain/brain_db.py` [UPDATED]**: Extended `reminders` table schema with `action_type`, `action_payload`, `status`, and `execution_result` columns, complete with automatic non-destructive column migrations (`PRAGMA table_info`).
+* **`backend/notes/reminder_manager.py` [OVERHAULED]**: Upgraded `add_reminder`, `list_reminders`, and added `update_reminder_execution` to store structured task payloads, track deferred action execution statuses, and return full metadata.
+* **`backend/notes/reminder_tools.py` [UPDATED]**: Expanded `schedule_reminder` function to accept `action_type` (default `'reminder'`) and `action_payload` (tool arguments dict or JSON).
+* **`backend/tool_registry.py` [UPDATED]**: Registered expanded `schedule_reminder` schema supporting autonomous actions (`send_email`, `open_app`, etc.) with argument payloads.
+* **`backend/main.py` [UPDATED]**: Updated `ReminderCreateRequest` Pydantic model and `POST /reminders` endpoint to accept optional `category`, `recurrence`, `action_type`, and `action_payload`.
+* **`backend/brain/reminder_scheduler.py` [OVERHAULED]**: Scaled background polling loop from 30s down to 5s for precision. Added `execute_scheduled_action` which executes deferred tool actions directly via `TOOL_HANDLERS` (e.g., auto-sending emails at designated future times), captures execution success/failure, updates BrainDB, and compiles spoken dialogue announcement cues for client consumption.
+* **`renderer/ai/gemini-client.js` [UPDATED]**: Updated `TOOL_DECLARATIONS` to expose `action_type` and `action_payload` to Gemini Live function calling.
+* **`renderer/ai/chat_manager.js` [UPDATED]**: Implemented `injectInterruptiveAnnouncement()` which instantly halts ongoing assistant audio playback (`audioManager.stopPlayback()`), truncates speaking bubbles with `[interrupted]`, and dispatches an urgent client content directive to Gemini Live so Alfred speaks the reminder or task completion in real-time with his natural voice.
+* **`renderer/app.js` [OVERHAULED]**: Integrated `pollReminderNotifications` (polling every 2.5s), replaced the legacy 880Hz sine-wave beep and modal screen dialogue with live conversational voice interruption, harmonic Quiet Luxury audio chimes (`playLuxuryNotificationChime`), and sleek floating notification toasts (`showReminderToast`) with Snooze 5m and Dismiss buttons.
+* **`renderer/index.html` & `renderer/css/style.css` [UPDATED]**: Added `#reminder-toast-container` and hidden the legacy modal backdrop (`#triggered-reminder-backdrop`). Styled Quiet Luxury floating toast notification pills with backdrop blur, Indigo/Violet accents, and smooth transitions.
+* **`backend/personality/personalities/alfred.json` & `backend/prompt.md` [UPDATED]**: Overhauled Alfred's core rules and prompt guidelines (Sections 14 & 15) to teach him deferred autonomous task scheduling, email parameter collection, and handling mid-conversation interruption directives seamlessly.
+
+---
+
+### Google Calendar Integration [NEW]:
+* **`backend/gmail/auth.py` [UPDATED]**: Extended OAuth2 `SCOPES` to include `'https://www.googleapis.com/auth/calendar'` alongside existing Gmail scopes, enabling unified single sign-on for both Gmail and Calendar.
+* **`backend/calendar_service/calendar_client.py` [NEW]**: Production Google Calendar API v3 service builder with auto-refresh mechanism using `google.auth.transport.requests.Request`, credential serialization persistence, exception classes (`CalendarAuthRequiredError`, `CalendarClientError`), and local timezone resolution helper (`get_local_timezone_str`).
+* **`backend/calendar_service/calendar_tools.py` [NEW]**: Complete implementation of all 6 Google Calendar functions:
+  - `get_calendar_calendars()`: Lists user's accessible primary, secondary, and subscribed calendars with metadata.
+  - `get_calendar_events()`: Queries upcoming events with time-window filtering, text search queries, and structured event dictionary parsing.
+  - `create_calendar_event()`: Schedules new events with local timezone offset normalization, optional attendee lists, description, location, and automatic two-way synchronization to Super Brain / Reminders SQLite database (`add_reminder`).
+  - `update_calendar_event()`: Safely patches existing event details by ID.
+  - `delete_calendar_event()`: Removes calendar events by ID with status confirmation.
+  - `find_free_time()`: Queries Google Calendar `freebusy.query` API, aggregates and merges overlapping busy intervals across multiple calendars, and inverts busy blocks to accurately return available free slots of at least `duration_minutes`.
+* **`backend/tool_registry.py` [UPDATED]**:
+  - Imported and mapped all 6 calendar functions into `TOOL_HANDLERS`.
+  - Registered all 6 tools as `"safe"` risk level in `TOOL_RISK_CLASSIFICATION` for autonomous AI execution.
+  - Registered rich metadata entries in `TOOL_METADATA`.
+  - Added full JSON schemas in `GEMINI_TOOL_SCHEMAS` compliant with Gemini Live API lowercase type declarations.
+* **`renderer/ai/gemini-client.js` [UPDATED]**: Registered matching function declarations in client-side `TOOL_DECLARATIONS` array for live voice multimodal tool dispatch.
+* **`backend/main.py` [UPDATED]**:
+  - Defined Pydantic request models: `CalendarEventCreateRequest`, `CalendarEventUpdateRequest`, `CalendarFreeTimeRequest`.
+  - Exposed REST endpoints: `GET /calendar/calendars`, `GET /calendar/events`, `POST /calendar/events`, `PATCH /calendar/events`, `DELETE /calendar/events/{event_id}`, and `POST /calendar/free-time` with input validation, error handling, and 401 Unauthorized / 400 Bad Request responses.
+  - Hardened OAuth callback landing page (`SUCCESS_HTML`) with improved tab closure UX and explicit Google Calendar + Gmail authorization status feedback.
+  - Hardened `GET /auth/status` to maintain `connected: true` resilience even if Gmail profile API call is temporarily pending activation.
+* **`backend/personality/personalities/alfred.json` & `backend/prompt.md` [UPDATED]**: Added Section 16 (`GOOGLE CALENDAR MANAGEMENT & SCHEDULING`) and updated Alfred's core rules, training the butler persona to autonomously query schedules, calculate free slots, book meetings, and communicate event times clearly with refined British-Tenglish poise.
+
+---
+
+### Production-Ready Browser-Control Agent & Playwright Automation Subsystem [NEW]:
+* **`backend/browser/__init__.py` [NEW]**: Browser subsystem package initialization.
+* **`backend/browser/security.py` [NEW]**: Security sandbox enforcing dangerous protocol blocking (`file://`, `javascript:`, `data:`), loopback/private network SSRF protection (`localhost`, `127.0.0.1`, `169.254.169.254`), prompt injection mitigation patterns, sensitive field detection (passwords, tokens, SSN, credit cards), and credential masking.
+* **`backend/browser/browser_manager.py` [NEW]**: Singleton Playwright Chromium lifecycle manager. Runs a dedicated background worker thread (`BrowserWorkerThread`) guaranteeing 100% thread safety for Playwright sync API operations away from FastAPI async event loops. Tracks real-time session state (`current_url`, `title`, `tabs`, `active_tab_index`, `task_step`, `task_goal`), manages browser contexts with desktop viewports, user agents, download paths, automatic popups/new tabs listeners (`context.on("page")`), and retains the last 50 screenshots with automatic file pruning.
+* **`backend/browser/element_resolver.py` [NEW]**: DOM-first locator resolver following accessibility standards. Employs a strict resolution hierarchy (`get_by_role`, `get_by_label`, `get_by_placeholder`, `get_by_text`, semantic tag heuristics, and fallback CSS selectors) avoiding brittle coordinate/nth-child selectors. Integrates a per-page session element registry assigning stable IDs (`elem_1`, `elem_2`).
+* **`backend/browser/page_inspector.py` [NEW]**: Fast DOM extraction engine executing client-side JavaScript evaluation to discover interactive elements, form trees, options, labels, placeholders, values, and top navigable links. Sanitizes visible body text and updates the element resolver cache.
+* **`backend/browser/action_executor.py` [NEW]**: High-level action execution layer providing automated waits, scroll-into-view, network-idle stabilization, and structured responses for `navigate`, `click`, `fill`, `type_text`, `select_option`, `check`, `uncheck`, `scroll`, `press_key`, `go_back`, and `wait_for_element`.
+* **`backend/browser/form_analyzer.py` [NEW]**: Intelligent form understanding engine. Detects CAPTCHA challenges (reCAPTCHA, hCaptcha, Cloudflare Turnstile), semantically maps form inputs to user identity fields (`name`, `email`, `phone`, `organization`, `address`), validates fields (required state, email regex, phone format), and enforces the submission authorization policy.
+* **`backend/browser/error_recovery.py` [NEW]**: Resilient error recovery mechanisms. Automatically detects and dismisses cookie/GDPR consent banners across standard selectors, dismisses non-essential overlay modals/popups, performs exponential backoff retries on transient network/locator failures, and handles iframe context switches.
+* **`backend/browser/vision_fallback.py` [NEW]**: Screenshot-to-Vision fallback engine utilizing Gemini Vision (`gemini-2.5-flash`, `gemini-3.5-flash-lite`) to visually locate UI elements when DOM inspection fails, translating visual targets into actionable element locators.
+* **`backend/browser/browser_tools.py` [NEW]**: Public browser tools API consumed by the tool dispatcher and Gemini Live. Exposes 18 tools including `browser_open`, `browser_navigate`, `browser_inspect`, `browser_find`, `browser_click`, `browser_fill`, `browser_type`, `browser_select`, `browser_check`, `browser_uncheck`, `browser_scroll`, `browser_press`, `browser_screenshot`, `browser_extract`, `browser_back`, `browser_auto_fill_form`, `browser_submit`, and `browser_close`. Connects `browser_auto_fill_form` directly to Super Brain SQLite (`brain.db`) memories to retrieve saved user identity details without asking unnecessary conversational questions.
+* **`backend/tool_registry.py` [UPDATED]**:
+  - Imported and mapped all 18 browser tools into `TOOL_HANDLERS`.
+  - Registered risk levels in `TOOL_RISK_CLASSIFICATION` (17 `"safe"`, and `browser_submit` classified as `"warning"` requiring confirmation).
+  - Added rich metadata entries in `TOOL_METADATA`.
+  - Added full Gemini Live lowercase JSON function declarations in `GEMINI_TOOL_SCHEMAS`.
+* **`backend/main.py` [UPDATED]**:
+  - Added clean browser lifecycle termination in `@app.on_event("shutdown")`.
+  - Exposed REST endpoints: `GET /browser/state`, `GET /browser/screenshot`, and `POST /browser/close`.
+* **`backend/config/defaults.json` & `backend/config/settings.json` [UPDATED]**: Added `browser_headless` (default `false`), `browser_timeout` (30000), `browser_max_retries` (3), `browser_screenshots` (true), `browser_viewport_width` (1280), `browser_viewport_height` (720), and `browser_allowed_domains`.
+* **`renderer/ai/gemini-client.js` [UPDATED]**: Added matching tool declarations for all 18 browser functions in `TOOL_DECLARATIONS` for live voice multimodal tool calling.
+* **`renderer/ai/tool_dispatcher.js` [UPDATED]**: Registered all 18 browser tools in `LOCAL_TOOL_METADATA` routing execution to the FastAPI backend.
+* **`renderer/app.js` [UPDATED]**: Added `browser_submit` to `WARNING_TOOLS` set and added human-readable activity labels to `TOOL_LABELS` for the Developer HUD.
+* **`backend/prompt.md` [UPDATED]**: Added Section 17 (`BROWSER AUTOMATION & AUTONOMOUS WEB AGENT`) instructing Alfred to autonomously execute multi-step website tasks, automatically retrieve user details from Super Brain, follow the submission authorization policy, handle CAPTCHAs, and terminate cleanly without filler questions.
+
+---
+
+### Form Intelligence & Resilient Field Mapping Patch [NEW / UPGRADED]:
+* **`backend/browser/page_inspector.py` [UPGRADED]**: Upgraded DOM field discovery to inspect container wrappers, preceding element siblings (`p`, `span`, `div`, `h3` acting as unlinked labels), surrounding text, autocomplete attributes, select dropdown options, and form submit buttons (`TRANSMIT FORM PAYLOAD`, `Submit`, `Send`).
+* **`backend/browser/form_analyzer.py` [UPGRADED]**:
+  - Implemented `normalize_label()`: Strips decorative characters (`*`, `:`, `.`), replaces `/` with spaces, normalizes abbreviations (`e-mail` -> `email`, `no` -> `number`), and collapses whitespace.
+  - Implemented multi-signal semantic mapping covering `name`, `full_name`, `email`, `phone`, `roll_number` (`pin roll number`, `pin`, `roll no`), `department` (`department branch`, `branch`), and `message` (`statement interests`, `statement`).
+  - Added `match_select_option()`: Handles exact, substring, and acronym matching for `<select>` elements like Department / Branch.
+  - Added `allow_synthetic` mode: Automatically supplies clearly synthetic test data (`Alex Kumar`, `alex.kumar@example.com`, `+91 90000 00000`, `TEST-CM-001`, `Computer Engineering`) when user explicitly authorizes random details.
+  - Implemented `inspect_form_state()` creating strict `FORM_STATE` records to enforce that forms are never marked ready if required fields are unpopulated.
+* **`backend/browser/element_resolver.py` [UPGRADED]**: Added structured dictionary resolution hierarchy handling `name` attributes, `id` attributes, normalized labels, placeholders, container parent/sibling selectors, and visible text.
+* **`backend/browser/action_executor.py` [UPGRADED]**:
+  - Implemented `fill_and_verify()` enforcing the **VERIFY EVERY FIELD** rule: checks `input_value() == expected` immediately after fill, retrying with keyboard keystrokes (`Control+A` + typing) and JavaScript synthetic event dispatch (`input` and `change` events) if Playwright `.fill()` fails on controlled React inputs.
+  - Implemented `select_option()` with verification and JS dispatch fallback.
+* **`backend/browser/browser_tools.py` [UPGRADED]**:
+  - Upgraded `browser_auto_fill_form()` with `allow_synthetic` parameter, complete field filling, dropdown selection, verification checks, and structured reporting.
+  - Upgraded `browser_submit()` with smart submit button detection (e.g. `TRANSMIT FORM PAYLOAD`) and outcome verification distinguishing `CLICKED`, `SUBMITTED`, and `CONFIRMED_SUCCESS`.
+* **`backend/tool_registry.py` & `renderer/ai/gemini-client.js` [UPDATED]**: Added `allow_synthetic` parameter schema to `browser_auto_fill_form`.
+* **`backend/prompt.md` [UPDATED]**: Updated Section 17 to train Alfred on `allow_synthetic=True` when users request random/test details, and to verify every field before submission.
+
+
 

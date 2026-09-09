@@ -1946,3 +1946,531 @@ body.presentation-mode .app-main {
   }
 }
 
+/* ═════════════════════════════════════════════════════════════════════════════
+   🌌 Super Brain Knowledge Graph Visualizer Styles
+   ═════════════════════════════════════════════════════════════════════════════ */
+
+/* Floating Brain Graph Pill (Bottom-Right) */
+.floating-brain-pill {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 990;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: rgba(18, 20, 43, 0.88);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(192, 132, 252, 0.35);
+  border-radius: 9999px;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35), 0 0 16px rgba(129, 140, 248, 0.2);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.floating-brain-pill:hover {
+  transform: translateY(-2px);
+  background: rgba(26, 29, 61, 0.95);
+  border-color: var(--accent-primary);
+  box-shadow: 0 6px 26px rgba(0, 0, 0, 0.45), 0 0 24px var(--accent-glow-primary);
+}
+
+.brain-pill-icon {
+  font-size: 1.15rem;
+}
+
+.brain-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: rgba(129, 140, 248, 0.2);
+  border: 1px solid rgba(129, 140, 248, 0.4);
+  color: var(--accent-primary);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+/* Full-Screen Graph Modal */
+.brain-graph-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  background: rgba(11, 13, 23, 0.97);
+  backdrop-filter: blur(28px);
+  overflow: hidden;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.brain-graph-modal.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Modal Header Bar */
+.graph-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+  background: rgba(18, 20, 43, 0.75);
+  border-bottom: 1px solid var(--border-light);
+  gap: 20px;
+  z-index: 10;
+}
+
+.graph-header-left {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.graph-title-block {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.graph-brand-icon {
+  font-size: 1.6rem;
+}
+
+.graph-modal-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.graph-modal-stats {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  margin-top: 2px;
+}
+
+/* Category Filter Pills */
+.graph-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(11, 13, 23, 0.6);
+  padding: 4px;
+  border-radius: 9999px;
+  border: 1px solid var(--border-light);
+}
+
+.graph-filter-pill {
+  padding: 5px 12px;
+  background: transparent;
+  border: none;
+  border-radius: 9999px;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.graph-filter-pill:hover {
+  color: var(--text-primary);
+}
+
+.graph-filter-pill.active {
+  background: rgba(129, 140, 248, 0.18);
+  color: var(--accent-primary);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+}
+
+.graph-header-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Search Box in Header */
+.graph-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(11, 13, 23, 0.75);
+  border: 1px solid var(--border-light);
+  border-radius: 9999px;
+  padding: 6px 14px;
+}
+
+.graph-search-box:focus-within {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 12px var(--accent-glow-primary);
+}
+
+.graph-search-icon {
+  color: var(--text-muted);
+}
+
+#graph-search-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  width: 150px;
+}
+
+#graph-search-input::placeholder {
+  color: var(--text-dim);
+}
+
+/* Zoom Controls */
+.graph-zoom-controls {
+  display: flex;
+  align-items: center;
+  background: rgba(11, 13, 23, 0.6);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.graph-tool-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.graph-tool-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+.graph-close-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 1.5rem;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.graph-close-btn:hover {
+  background: rgba(239, 68, 68, 0.15);
+  color: #EF4444;
+}
+
+/* Canvas Viewport */
+.graph-canvas-container {
+  flex: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, #12142B 0%, #0B0D17 100%);
+}
+
+#brain-graph-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Sliding Inspector Drawer */
+.graph-inspector-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 380px;
+  background: rgba(18, 20, 43, 0.94);
+  backdrop-filter: blur(24px);
+  border-left: 1px solid var(--border-light);
+  box-shadow: -8px 0 32px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  z-index: 20;
+  transform: translateX(0);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.graph-inspector-drawer.hidden {
+  transform: translateX(100%);
+  pointer-events: none;
+}
+
+.inspector-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.inspector-type-badge {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: rgba(129, 140, 248, 0.16);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  color: var(--accent-primary);
+}
+
+.inspector-close-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 1.4rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.inspector-close-btn:hover {
+  color: var(--text-primary);
+}
+
+.inspector-body {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.inspector-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.inspector-meta {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.inspector-content {
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  background: rgba(11, 13, 23, 0.5);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.inspector-connections-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.inspector-section-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.inspector-neighbors-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.neighbor-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.neighbor-chip:hover {
+  background: rgba(129, 140, 248, 0.12);
+  border-color: var(--accent-primary);
+  transform: translateX(3px);
+}
+
+.neighbor-chip-label {
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.neighbor-chip-type {
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   🔔 Quiet Luxury Reminder & Scheduled Task Toast Notifications
+   ═════════════════════════════════════════════════════════════════════════════ */
+.reminder-toast-container {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.reminder-toast {
+  pointer-events: auto;
+  width: 360px;
+  max-width: 90vw;
+  background: rgba(18, 20, 43, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 24px rgba(129, 140, 248, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transform: translateX(120%);
+  opacity: 0;
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease;
+}
+
+.reminder-toast.show {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+.reminder-toast-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.reminder-toast-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-tech);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+}
+
+.reminder-toast-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.reminder-toast-close:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.reminder-toast-body {
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.reminder-toast-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.reminder-toast-btn {
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.reminder-toast-btn.snooze {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-secondary);
+}
+
+.reminder-toast-btn.snooze:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary);
+}
+
+.reminder-toast-btn.dismiss {
+  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+  border: none;
+  color: #ffffff;
+}
+
+.reminder-toast-btn.dismiss:hover {
+  opacity: 0.9;
+  box-shadow: 0 0 12px var(--accent-glow-primary);
+}
+
+
+

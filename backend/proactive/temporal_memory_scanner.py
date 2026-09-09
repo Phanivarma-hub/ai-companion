@@ -4,8 +4,8 @@ from datetime import datetime
 from typing import Optional, Dict, Any
 from pathlib import Path
 
-from memory.memory_store import read_json_file
-from notes.reminder_manager import load_reminders
+from brain.brain_db import get_db
+from notes.reminder_manager import list_reminders
 from personality.personality_manager import get_active_personality
 from memory.memory_classifier import call_gemini_api
 
@@ -21,17 +21,21 @@ def scan_memories_for_opportunity(history_titles: list = None) -> Optional[Dict[
     if history_titles is None:
         history_titles = []
 
-    facts_data = read_json_file("facts.json", {"facts": []})
-    preferences_data = read_json_file("preferences.json", {})
-    summaries_data = read_json_file("summaries.json", {"summaries": []})
-    reminders = load_reminders()
+    db = get_db()
+    conn = db.get_connection()
+    cur = conn.cursor()
 
-    facts = facts_data.get("facts", [])
-    summaries = summaries_data.get("summaries", [])
-    active_reminders = [r for r in reminders if not r.get("completed", False)]
+    cur.execute("SELECT key, value FROM memories WHERE category = 'preference'")
+    preferences_data = {r["key"]: r["value"] for r in cur.fetchall()}
+
+    cur.execute("SELECT category, key, value, importance FROM memories WHERE category != 'preference' ORDER BY importance DESC, updated_at DESC LIMIT 15")
+    facts = [dict(r) for r in cur.fetchall()]
+
+    summaries = [f"{f['category'].title()}: {f['key'].replace('_', ' ')} is {f['value']}" for f in facts[:5]]
+    active_reminders = list_reminders(include_completed=False)
 
     # If there's literally no context recorded yet, no unprompted memory can be derived
-    if not facts and not preferences_data and not summaries and not active_reminders:
+    if not facts and not preferences_data and not active_reminders:
         print("[*] TemporalMemoryScanner: No memories or reminders available to evaluate.")
         return None
 
