@@ -3,9 +3,17 @@ import sqlite_vec
 import os
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
+import sys
+# Ensure backend directory is in sys.path to import config.path_utils
+backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if backend_dir not in sys.path:
+    sys.path.append(backend_dir)
+
+from path_utils import get_data_dir
+
+DATA_DIR = get_data_dir()
 BRAIN_DB_PATH = DATA_DIR / "brain.db"
+
 
 class BrainDB:
     _instance = None

@@ -29,8 +29,8 @@ export class AudioRecorder {
         }
       });
 
-      // 2. Load AudioWorklet module with cache-busting query parameter
-      await this.audioContext.audioWorklet.addModule(`audio/worklet-processor.js?v=${new Date().getTime()}`);
+      // 2. Load AudioWorklet module
+      await this.audioContext.audioWorklet.addModule('audio/worklet-processor.js');
 
       // 3. Create AudioNodes
       this.sourceNode = this.audioContext.createMediaStreamSource(this.mediaStream);

@@ -1,19 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createRoot } from 'react-dom/client';
 import VoicePoweredOrbPage from '@/components/ui/demo';
 
-interface AppOrbState {
-  state: string;
-  hue: number;
-  voiceLevel: number;
-}
-
 const ReactOrbWrapper: React.FC = () => {
-  const [orbState, setOrbState] = useState<AppOrbState>({
-    state: 'idle',
-    hue: 0,
-    voiceLevel: 0
-  });
+  const [sessionState, setSessionState] = useState('idle');
+  const [hue, setHue] = useState(0);
+  // Use ref for voice level to avoid 60fps re-renders
+  const voiceLevelRef = useRef(0);
+  const [voiceLevel, setVoiceLevel] = useState(0);
+  const rafRef = useRef<number | null>(null);
+  const lastVoiceLevelRef = useRef(0);
+
+  // Throttle voice level updates to ~30fps via rAF to avoid excessive re-renders
+  const scheduleVoiceUpdate = useCallback(() => {
+    if (rafRef.current !== null) return; // Already scheduled
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      const current = voiceLevelRef.current;
+      // Only update state if value changed meaningfully
+      if (Math.abs(current - lastVoiceLevelRef.current) > 0.005) {
+        lastVoiceLevelRef.current = current;
+        setVoiceLevel(current);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     // Expose global bridge for app.js orbController
@@ -40,33 +50,31 @@ const ReactOrbWrapper: React.FC = () => {
             break;
         }
 
-        setOrbState(prev => ({
-          ...prev,
-          state: stateName,
-          hue: hueVal
-        }));
+        setSessionState(stateName);
+        setHue(hueVal);
       },
       setVoiceLevel: (level: number) => {
-        setOrbState(prev => ({
-          ...prev,
-          voiceLevel: level
-        }));
+        voiceLevelRef.current = level;
+        scheduleVoiceUpdate();
       },
-      setHue: (hue: number) => {
-        setOrbState(prev => ({
-          ...prev,
-          hue: hue
-        }));
+      setHue: (newHue: number) => {
+        setHue(newHue);
       }
     };
-  }, []);
+
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, [scheduleVoiceUpdate]);
 
   return (
     <div className="w-full h-full relative flex items-center justify-center overflow-hidden">
       <VoicePoweredOrbPage
-        externalState={orbState.state}
-        externalVoiceLevel={orbState.voiceLevel}
-        hue={orbState.hue}
+        externalState={sessionState}
+        externalVoiceLevel={voiceLevel}
+        hue={hue}
       />
     </div>
   );
@@ -78,7 +86,7 @@ const mountOrb = () => {
   if (rootEl) {
     const root = createRoot(rootEl);
     root.render(<ReactOrbWrapper />);
-    console.log('[*] VoicePoweredOrbPage React component mounted successfully.');
+    console.log('[*] VoicePoweredOrb React component mounted successfully.');
   } else {
     console.warn('[!] #orb-mount-root element not found.');
   }

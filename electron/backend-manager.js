@@ -103,24 +103,66 @@ class BackendManager {
       fs.mkdirSync(this.logsDir, { recursive: true });
     }
 
-    const pythonPath = this.detectPython();
     const logStream = fs.createWriteStream(path.join(this.logsDir, 'backend.log'), { flags: 'a' });
     const appLogStream = fs.createWriteStream(path.join(this.logsDir, 'app.log'), { flags: 'a' });
 
     appLogStream.write(`[${new Date().toISOString()}] Starting backend manager...\n`);
-    appLogStream.write(`[${new Date().toISOString()}] Detected Python: ${pythonPath}\n`);
 
     // Make room on port 8000 before starting
     this.killProcessOnPort(8000, appLogStream);
 
-    // Launch python main.py
-    const args = ['main.py'];
-    
     const isPackaged = app ? app.isPackaged : false;
-    this.backendProcess = spawn(pythonPath, args, {
-      cwd: this.backendDir,
+    
+    // Retrieve secure API keys to pass as environment variables
+    const { safeStorage } = require('electron');
+    const Store = require('electron-store');
+    const store = new Store();
+    
+    const getDecrypted = (key) => {
+      const val = store.get(key);
+      if (!val) return '';
+      try {
+        if (safeStorage.isEncryptionAvailable()) {
+          return safeStorage.decryptString(Buffer.from(val, 'base64'));
+        }
+      } catch (e) {
+        return val;
+      }
+      return val;
+    };
+
+    const secureEnv = {
+      GEMINI_API_KEY: getDecrypted('gemini_api_key'),
+      SERPER_API_KEY: getDecrypted('serper_api_key'),
+      OPEN_WEATHER_API_KEY: getDecrypted('open_weather_api_key'),
+      GOOGLE_CLIENT_ID: getDecrypted('google_client_id'),
+      GOOGLE_CLIENT_SECRET: getDecrypted('google_client_secret')
+    };
+
+    let command = '';
+    let args = [];
+    let cwd = this.backendDir;
+
+    if (isPackaged) {
+      // In production, run the bundled executable
+      command = path.join(process.resourcesPath, 'meiko-backend', 'meiko-backend.exe');
+      if (!fs.existsSync(command)) {
+        appLogStream.write(`[ERROR] Bundled backend not found at ${command}\n`);
+      } else {
+        appLogStream.write(`[${new Date().toISOString()}] Launching bundled backend: ${command}\n`);
+      }
+      cwd = path.join(process.resourcesPath, 'meiko-backend');
+    } else {
+      command = this.detectPython();
+      args = ['main.py'];
+      appLogStream.write(`[${new Date().toISOString()}] Detected Python: ${command}\n`);
+    }
+
+    this.backendProcess = spawn(command, args, {
+      cwd: cwd,
       env: { 
         ...process.env, 
+        ...secureEnv,
         PYTHONUNBUFFERED: '1',
         MEIKO_PROD: isPackaged ? '1' : '0'
       }

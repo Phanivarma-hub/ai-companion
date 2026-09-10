@@ -3,7 +3,10 @@ import json
 import time
 from typing import Dict, Any, Optional
 
-DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+from path_utils import get_data_dir, atomic_write_json
+from pathlib import Path
+
+DATA_DIR = str(get_data_dir())
 RESEARCH_CACHE_FILE = os.path.join(DATA_DIR, "research_cache.json")
 NEWS_CACHE_FILE = os.path.join(DATA_DIR, "news_cache.json")
 
@@ -24,11 +27,9 @@ def _read_cache(file_path: str) -> Dict[str, Any]:
 
 def _write_cache(file_path: str, data: Dict[str, Any]):
     _ensure_data_dir()
-    try:
-        with open(file_path, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2, ensure_ascii=False)
-    except Exception as e:
-        print(f"[!] Failed to write cache to '{file_path}': {str(e)}")
+    success = atomic_write_json(Path(file_path), data)
+    if not success:
+        print(f"[!] Failed to write cache to '{file_path}'")
 
 def get_cached_research(topic: str) -> Optional[Dict[str, Any]]:
     """

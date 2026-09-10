@@ -7,7 +7,7 @@
 ---
 
 **Project:** Meiko AI Companion
-**Generated:** 2026-09-07 22:59:29
+**Generated:** 2026-09-08 12:28:06
 **Category:** Luxury/Premium Brand
 
 ---
@@ -24,18 +24,18 @@
 | Background | `#FAFAF9` | `--color-background` |
 | Text | `#0C0A09` | `--color-text` |
 
-**Color Notes:** Premium black + gold accent
+**Color Notes:** Premium dark + gold accent
 
 ### Typography
 
-- **Heading Font:** Satoshi
-- **Body Font:** General Sans
-- **Mood:** premium, modern, clean, sophisticated, versatile, balanced
-- **Google Fonts:** [Satoshi + General Sans](https://fonts.google.com/share?selection.family=DM+Sans:wght@400;500;700)
+- **Heading Font:** Bodoni Moda
+- **Body Font:** Jost
+- **Mood:** luxury, minimalist, high-end, sophisticated, refined, premium
+- **Google Fonts:** [Bodoni Moda + Jost](https://fonts.google.com/share?selection.family=Bodoni+Moda:wght@400;500;600;700|Jost:wght@300;400;500;600;700)
 
 **CSS Import:**
 ```css
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@400;500;600;700&family=Jost:wght@300;400;500;600;700&display=swap');
 ```
 
 ### Spacing Variables
@@ -163,11 +163,11 @@
 
 ### Page Pattern
 
-**Pattern Name:** Product Demo + Features
+**Pattern Name:** App Store Style Landing
 
-- **Conversion Strategy:** Embedded product demo increases engagement. Use interactive mockup if possible. Auto-play video muted.
-- **CTA Placement:** Video center + CTA right/bottom
-- **Section Order:** 1. Hero, 2. Product video/mockup (center), 3. Feature breakdown per section, 4. Comparison (optional), 5. CTA
+- **Conversion Strategy:** Show real screenshots. Include ratings (4.5+ stars). QR code for mobile. Platform-specific CTAs.
+- **CTA Placement:** Download buttons prominent (App Store + Play Store) throughout
+- **Section Order:** 1. Hero with device mockup, 2. Screenshots carousel, 3. Features with icons, 4. Reviews/ratings, 5. Download CTAs
 
 ---
 

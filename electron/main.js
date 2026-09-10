@@ -1,8 +1,11 @@
-const { app, BrowserWindow, ipcMain, Menu, Tray, shell, nativeImage, globalShortcut, session, desktopCapturer } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, Tray, shell, nativeImage, globalShortcut, session, desktopCapturer, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const Store = require('electron-store');
 const BackendManager = require('./backend-manager');
+
+// Bypass Chromium's autoplay policy to allow AudioContext creation/resuming without user gesture
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 // Initialize electron-store
 const store = new Store();
@@ -290,6 +293,46 @@ ipcMain.on('store-set-sync', (event, key, val) => {
 });
 
 ipcMain.on('store-delete-sync', (event, key) => {
+  store.delete(key);
+  event.returnValue = true;
+});
+
+// Secure synchronous electron-store bindings
+ipcMain.on('safe-store-get-sync', (event, key) => {
+  const val = store.get(key);
+  if (!val) {
+    event.returnValue = null;
+    return;
+  }
+  if (safeStorage.isEncryptionAvailable()) {
+    try {
+      event.returnValue = safeStorage.decryptString(Buffer.from(val, 'base64'));
+      return;
+    } catch (e) {
+      console.error('Failed to decrypt value for key:', key, e);
+      event.returnValue = val;
+      return;
+    }
+  }
+  event.returnValue = val;
+});
+
+ipcMain.on('safe-store-set-sync', (event, key, val) => {
+  if (!val) {
+    store.delete(key);
+    event.returnValue = true;
+    return;
+  }
+  if (safeStorage.isEncryptionAvailable()) {
+    const encrypted = safeStorage.encryptString(val);
+    store.set(key, encrypted.toString('base64'));
+  } else {
+    store.set(key, val);
+  }
+  event.returnValue = true;
+});
+
+ipcMain.on('safe-store-delete-sync', (event, key) => {
   store.delete(key);
   event.returnValue = true;
 });

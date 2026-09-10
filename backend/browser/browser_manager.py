@@ -19,10 +19,18 @@ from browser.security import validate_url
 logger = logging.getLogger("BrowserManager")
 
 # Storage directories
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
+import sys
+# Ensure backend directory is in sys.path to import config.path_utils
+backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if backend_dir not in sys.path:
+    sys.path.append(backend_dir)
+
+from path_utils import get_data_dir
+
+DATA_DIR = get_data_dir()
 SCREENSHOTS_DIR = DATA_DIR / "browser_screenshots"
 DOWNLOADS_DIR = DATA_DIR / "downloads"
+
 
 SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
 DOWNLOADS_DIR.mkdir(parents=True, exist_ok=True)

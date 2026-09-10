@@ -5,6 +5,7 @@ import { ChatManager, ChatSettings } from './ai/chat_manager.js';
 import { ChatPanel } from './ui/chat_panel.js';
 import { InputBox } from './ui/input_box.js';
 import { StatusIndicator } from './ui/status_indicator.js';
+import { initQuickSetup } from './setup_wizard.js';
 
 const storage = {
   getItem: (key) => {
@@ -185,6 +186,10 @@ let currentLanguage = 'tenglish';
 
 // ─── Initialize Page ──────────────────────────────────────────────────────────
 async function initApp() {
+  await new Promise(resolve => {
+    initQuickSetup(() => resolve());
+  });
+
   // LocalStorage to electron-store migration on first launch
   if (window.electronAPI && window.electronAPI.migrateLocalStorage) {
     try {
@@ -1628,7 +1633,7 @@ function setupNotesAndReminders() {
     container.innerHTML = "";
 
     if (notes.length === 0) {
-      container.innerHTML = `<div style="text-align: center; color: var(--text-dim); margin-top: 30px; font-size: 0.85rem;">No notes found.</div>`;
+      container.innerHTML = `<div class="neu-empty-state"><span class="empty-icon">📝</span>No notes found.</div>`;
       return;
     }
 
@@ -1814,7 +1819,7 @@ function setupNotesAndReminders() {
     container.innerHTML = "";
 
     if (reminders.length === 0) {
-      container.innerHTML = `<div style="text-align: center; color: var(--text-dim); margin-top: 30px; font-size: 0.85rem;">No active reminders.</div>`;
+      container.innerHTML = `<div class="neu-empty-state"><span class="empty-icon">⏰</span>No active reminders.</div>`;
       return;
     }
 

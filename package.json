@@ -5,8 +5,30 @@
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder",
-    "build:orb": "vite build"
+    "build:orb": "vite build",
+    "build:backend": "node scripts/build-backend.js",
+    "build:electron": "electron-builder",
+    "build": "npm run build:orb && npm run build:backend && npm run build:electron"
+  },
+  "build": {
+    "appId": "com.meiko.app",
+    "productName": "MEIKO",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "portable"
+    },
+    "portable": {
+      "artifactName": "MEIKO.exe"
+    },
+    "extraResources": [
+      {
+        "from": "backend/dist/meiko-backend",
+        "to": "meiko-backend",
+        "filter": ["**/*"]
+      }
+    ]
   },
   "keywords": [
     "ai",

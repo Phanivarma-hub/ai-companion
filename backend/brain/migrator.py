@@ -9,8 +9,15 @@ from brain.retrieval_engine import serialize_vector
 from brain.knowledge_graph import get_knowledge_graph
 from brain.entity_extractor import extract_entities_and_relations
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
+import sys
+# Ensure backend directory is in sys.path to import config.path_utils
+backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if backend_dir not in sys.path:
+    sys.path.append(backend_dir)
+
+from path_utils import get_data_dir
+
+DATA_DIR = get_data_dir()
 MEMORY_DIR = DATA_DIR / "memory"
 NOTES_DIR = DATA_DIR / "notes"
 REMINDERS_FILE = DATA_DIR / "reminders.json"

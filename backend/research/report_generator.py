@@ -7,10 +7,10 @@ from typing import Dict, Any, List
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from memory.memory_manager import get_memory_context
 from memory.memory_classifier import call_gemini_api
-from notes.note_manager import save_markdown_note
+from path_utils import get_data_dir, atomic_write_json
+from pathlib import Path
 
-DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
-
+DATA_DIR = str(get_data_dir())
 def generate_report(topic: str, sources_data: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
     Generates a structured research report using the scraped sources and user memory context.
@@ -128,8 +128,7 @@ def generate_report(topic: str, sources_data: List[Dict[str, Any]]) -> Dict[str,
                 with open(history_file, "r", encoding="utf-8") as f:
                     history = json.load(f)
             history.append(history_entry)
-            with open(history_file, "w", encoding="utf-8") as f:
-                json.dump(history, f, indent=2)
+            atomic_write_json(Path(history_file), history)
         except Exception as e:
             print(f"[!] Failed to write research history: {str(e)}")
 

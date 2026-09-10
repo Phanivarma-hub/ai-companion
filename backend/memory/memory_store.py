@@ -1,9 +1,16 @@
 import os
 import json
+import sys
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
+# Ensure backend directory is in sys.path to import config.path_utils
+backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if backend_dir not in sys.path:
+    sys.path.append(backend_dir)
+
+from path_utils import get_data_dir, atomic_write_json
+
+DATA_DIR = get_data_dir()
 MEMORY_DIR = DATA_DIR / "memory"
 
 def ensure_memory_dir():
@@ -27,9 +34,4 @@ def write_json_file(filename: str, data: dict) -> bool:
     """Backwards-compatibility shim for writing legacy JSON files."""
     ensure_memory_dir()
     file_path = MEMORY_DIR / filename
-    try:
-        with open(file_path, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2, ensure_ascii=False)
-        return True
-    except Exception:
-        return False
+    return atomic_write_json(file_path, data)

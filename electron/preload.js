@@ -7,6 +7,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     set: (key, val) => ipcRenderer.sendSync('store-set-sync', key, val),
     delete: (key) => ipcRenderer.sendSync('store-delete-sync', key)
   },
+  safeStore: {
+    get: (key) => ipcRenderer.sendSync('safe-store-get-sync', key),
+    set: (key, val) => ipcRenderer.sendSync('safe-store-set-sync', key, val),
+    delete: (key) => ipcRenderer.sendSync('safe-store-delete-sync', key)
+  },
   getBackendStatus: () => ipcRenderer.invoke('get-backend-status'),
   onBackendReady: (callback) => ipcRenderer.on('backend-ready', (_event, value) => callback(value)),
   setLaunchOnStartup: (value) => ipcRenderer.send('set-launch-on-startup', value),

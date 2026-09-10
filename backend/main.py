@@ -53,6 +53,9 @@ app = FastAPI(
 async def startup_event():
     proactive_engine.start()
     try:
+        from path_utils import migrate_repository_data
+        migrate_repository_data()
+        
         from brain.brain_db import get_db
         from brain.migrator import migrate_legacy_data_if_needed
         from brain.reminder_scheduler import get_reminder_scheduler
@@ -1043,5 +1046,10 @@ async def api_close_browser():
 
 if __name__ == "__main__":
     import uvicorn
-    reload_dev = bool(config_manager.get("developer_mode"))
-    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=reload_dev)
+    is_prod = os.environ.get("MEIKO_PROD") == "1"
+    reload_dev = bool(config_manager.get("developer_mode")) and not is_prod
+    
+    if reload_dev:
+        uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
+    else:
+        uvicorn.run(app, host="127.0.0.1", port=8000, reload=False)

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, FC } from "react";
+import React, { useEffect, useRef, FC, useCallback } from "react";
 import { Renderer, Program, Mesh, Triangle, Vec3 } from "ogl";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +25,7 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
   maxHoverIntensity = 0.8,
   onVoiceDetected,
   externalVoiceLevel,
-  externalState,
+  externalState = 'idle',
 }) => {
   const ctnDom = useRef<HTMLDivElement>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -33,6 +33,16 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
   const microphoneRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const dataArrayRef = useRef<Uint8Array | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+
+  // Store mutable refs for values that change frequently but shouldn't trigger re-renders
+  const externalVoiceLevelRef = useRef(externalVoiceLevel);
+  const externalStateRef = useRef(externalState);
+  const hueRef = useRef(hue);
+
+  // Keep refs in sync
+  useEffect(() => { externalVoiceLevelRef.current = externalVoiceLevel; }, [externalVoiceLevel]);
+  useEffect(() => { externalStateRef.current = externalState; }, [externalState]);
+  useEffect(() => { hueRef.current = hue; }, [hue]);
 
   const vert = /* glsl */ `
     precision highp float;
@@ -54,6 +64,7 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
     uniform float hover;
     uniform float rot;
     uniform float hoverIntensity;
+    uniform float voiceScale;
     varying vec2 vUv;
 
     vec3 rgb2yiq(vec3 c) {
@@ -126,7 +137,7 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
     const vec3 baseColor1 = vec3(0.611765, 0.262745, 0.996078);
     const vec3 baseColor2 = vec3(0.298039, 0.760784, 0.913725);
     const vec3 baseColor3 = vec3(0.062745, 0.078431, 0.600000);
-    const float innerRadius = 0.6;
+    const float baseInnerRadius = 0.6;
     const float noiseScale = 0.65;
 
     float light1(float intensity, float attenuation, float dist) {
@@ -142,21 +153,30 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
       vec3 color2 = adjustHue(baseColor2, hue);
       vec3 color3 = adjustHue(baseColor3, hue);
 
+      // Voice-driven contraction/expansion: modulate the inner radius
+      // voiceScale ranges 0..1; we contract (shrink) then expand the orb shape
+      float innerRadius = baseInnerRadius - voiceScale * 0.15 + voiceScale * 0.08 * sin(iTime * 12.0);
+      
       float ang = atan(uv.y, uv.x);
       float len = length(uv);
       float invLen = len > 0.0 ? 1.0 / len : 0.0;
 
-      float n0 = snoise3(vec3(uv * noiseScale, iTime * 0.5)) * 0.5 + 0.5;
+      // Noise speed driven by voice activity
+      float noiseSpeed = 0.5 + voiceScale * 2.5;
+      float n0 = snoise3(vec3(uv * noiseScale, iTime * noiseSpeed)) * 0.5 + 0.5;
       float r0 = mix(mix(innerRadius, 1.0, 0.4), mix(innerRadius, 1.0, 0.6), n0);
       float d0 = distance(uv, (r0 * invLen) * uv);
       float v0 = light1(1.0, 10.0, d0);
       v0 *= smoothstep(r0 * 1.05, r0, len);
-      float cl = cos(ang + iTime * 2.0) * 0.5 + 0.5;
+      
+      // Orbit speed driven by voice
+      float orbitSpeed = 2.0 + voiceScale * 6.0;
+      float cl = cos(ang + iTime * orbitSpeed) * 0.5 + 0.5;
 
-      float a = iTime * -1.0;
+      float a = iTime * (-1.0 - voiceScale * 3.0);
       vec2 pos = vec2(cos(a), sin(a)) * r0;
       float d = distance(uv, pos);
-      float v1 = light2(1.5, 5.0, d);
+      float v1 = light2(1.5 + voiceScale * 1.0, 5.0, d);
       v1 *= light1(1.0, 50.0, d0);
 
       float v2 = smoothstep(1.0, mix(innerRadius, 1.0, n0 * 0.5), len);
@@ -165,6 +185,9 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
       vec3 col = mix(color1, color2, cl);
       col = mix(color3, col, v0);
       col = (col + v1) * v2 * v3;
+      
+      // Brightness boost when voice active
+      col *= 1.0 + voiceScale * 0.4;
       col = clamp(col, 0.0, 1.0);
 
       return extractAlpha(col);
@@ -180,8 +203,11 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
       float c = cos(angle);
       uv = vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y);
 
-      uv.x += hover * hoverIntensity * 0.1 * sin(uv.y * 10.0 + iTime);
-      uv.y += hover * hoverIntensity * 0.1 * sin(uv.x * 10.0 + iTime);
+      // Voice-driven distortion (contract/expand effect)
+      float distortAmount = hover * hoverIntensity * 0.1;
+      float distortFreq = 10.0 + voiceScale * 8.0;
+      uv.x += distortAmount * sin(uv.y * distortFreq + iTime * (1.0 + voiceScale * 4.0));
+      uv.y += distortAmount * sin(uv.x * distortFreq + iTime * (1.0 + voiceScale * 4.0));
 
       return draw(uv);
     }
@@ -194,64 +220,56 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
   `;
 
   // Voice analysis function
-  const analyzeAudio = () => {
-    if (typeof externalVoiceLevel === 'number' && externalVoiceLevel >= 0) {
-      return externalVoiceLevel;
+  const analyzeAudio = useCallback(() => {
+    // Prefer external voice level from the main app
+    if (typeof externalVoiceLevelRef.current === 'number' && externalVoiceLevelRef.current >= 0) {
+      return externalVoiceLevelRef.current;
     }
 
     if (!analyserRef.current || !dataArrayRef.current) return 0;
 
     analyserRef.current.getByteFrequencyData(dataArrayRef.current as any);
 
-    // Calculate RMS (Root Mean Square) for better voice detection
     let sum = 0;
     for (let i = 0; i < dataArrayRef.current.length; i++) {
       const value = dataArrayRef.current[i] / 255;
       sum += value * value;
     }
     const rms = Math.sqrt(sum / dataArrayRef.current.length);
-
-    // Apply sensitivity and boost the signal
     const level = Math.min(rms * voiceSensitivity * 3.0, 1);
 
     return level;
-  };
+  }, [voiceSensitivity]);
 
   // Stop microphone and cleanup
-  const stopMicrophone = () => {
+  const stopMicrophone = useCallback(() => {
     try {
       if (mediaStreamRef.current) {
-        mediaStreamRef.current.getTracks().forEach(track => {
-          track.stop();
-        });
+        mediaStreamRef.current.getTracks().forEach(track => track.stop());
         mediaStreamRef.current = null;
       }
-
       if (microphoneRef.current) {
         microphoneRef.current.disconnect();
         microphoneRef.current = null;
       }
-
       if (analyserRef.current) {
         analyserRef.current.disconnect();
         analyserRef.current = null;
       }
-
       if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
         audioContextRef.current.close();
         audioContextRef.current = null;
       }
-
       dataArrayRef.current = null;
     } catch (error) {
       console.warn('Error stopping microphone:', error);
     }
-  };
+  }, []);
 
   // Initialize microphone access
-  const initMicrophone = async () => {
-    if (typeof externalVoiceLevel === 'number') {
-      return true; // Main app is driving audio externally
+  const initMicrophone = useCallback(async () => {
+    if (typeof externalVoiceLevelRef.current === 'number') {
+      return true; // Main app drives audio externally
     }
     try {
       stopMicrophone();
@@ -266,7 +284,6 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
       });
 
       mediaStreamRef.current = stream;
-
       audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
 
       if (audioContextRef.current.state === 'suspended') {
@@ -275,12 +292,10 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
 
       analyserRef.current = audioContextRef.current.createAnalyser();
       microphoneRef.current = audioContextRef.current.createMediaStreamSource(stream);
-
       analyserRef.current.fftSize = 512;
       analyserRef.current.smoothingTimeConstant = 0.3;
       analyserRef.current.minDecibels = -90;
       analyserRef.current.maxDecibels = -10;
-
       microphoneRef.current.connect(analyserRef.current);
       dataArrayRef.current = new Uint8Array(analyserRef.current.frequencyBinCount);
 
@@ -289,7 +304,7 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
       console.warn("Microphone access denied or not available:", error);
       return false;
     }
-  };
+  }, [stopMicrophone]);
 
   useEffect(() => {
     const container = ctnDom.current;
@@ -334,6 +349,7 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
           hover: { value: 0 },
           rot: { value: 0 },
           hoverIntensity: { value: 0 },
+          voiceScale: { value: 0 },
         },
       });
 
@@ -364,8 +380,8 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
 
       let lastTime = 0;
       let currentRot = 0;
-      let voiceLevel = 0;
-      const baseRotationSpeed = 0.3;
+      let smoothedVoiceLevel = 0;
+      let activeTime = 0;      // Time accumulator only when active
       let isMicrophoneInitialized = false;
 
       if (enableVoiceControl) {
@@ -374,44 +390,79 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
         });
       } else {
         stopMicrophone();
-        isMicrophoneInitialized = false;
       }
 
       const update = (t: number) => {
         rafId = requestAnimationFrame(update);
         if (!program) return;
 
-        const dt = (t - lastTime) * 0.001;
+        const dt = Math.min((t - lastTime) * 0.001, 0.05); // Cap dt to avoid jumps
         lastTime = t;
-        program.uniforms.iTime.value = t * 0.001;
-        program.uniforms.hue.value = hue;
 
-        const isDrivenExternally = typeof externalVoiceLevel === 'number';
+        const currentState = externalStateRef.current;
+        const currentHue = hueRef.current;
+        
+        program.uniforms.hue.value = currentHue;
 
-        if ((enableVoiceControl && isMicrophoneInitialized) || isDrivenExternally) {
-          voiceLevel = analyzeAudio();
+        // Determine if the orb should be "active" (animating)
+        const isActive = currentState === 'listening' || currentState === 'speaking' ||
+                         currentState === 'thinking' || currentState === 'transcribing' ||
+                         currentState === 'executing' || currentState === 'connecting' ||
+                         currentState === 'muted';
 
-          if (onVoiceDetected) {
-            onVoiceDetected(voiceLevel > 0.1);
-          }
+        const isDrivenExternally = typeof externalVoiceLevelRef.current === 'number';
 
-          const voiceRotationSpeed = baseRotationSpeed + (voiceLevel * maxRotationSpeed * 2.0);
-
-          if (voiceLevel > 0.02 || isDrivenExternally) {
-            currentRot += dt * (voiceLevel > 0.05 ? voiceRotationSpeed : baseRotationSpeed);
-          }
-
-          program.uniforms.hover.value = Math.min(voiceLevel * 2.0, 1.0);
-          program.uniforms.hoverIntensity.value = Math.min(voiceLevel * maxHoverIntensity * 0.8, maxHoverIntensity);
-        } else {
-          currentRot += dt * baseRotationSpeed;
-          program.uniforms.hover.value = 0;
-          program.uniforms.hoverIntensity.value = 0;
-          if (onVoiceDetected) {
-            onVoiceDetected(false);
+        // Get voice level
+        let rawVoiceLevel = 0;
+        if (isActive) {
+          if (isDrivenExternally) {
+            rawVoiceLevel = externalVoiceLevelRef.current || 0;
+          } else if (enableVoiceControl && isMicrophoneInitialized) {
+            rawVoiceLevel = analyzeAudio();
           }
         }
 
+        // Smooth the voice level for fluid animation (fast attack, slower release)
+        const attackSpeed = 12.0;  // How fast the orb responds to voice
+        const releaseSpeed = 4.0;  // How fast it settles back
+        if (rawVoiceLevel > smoothedVoiceLevel) {
+          smoothedVoiceLevel += (rawVoiceLevel - smoothedVoiceLevel) * Math.min(attackSpeed * dt, 1.0);
+        } else {
+          smoothedVoiceLevel += (rawVoiceLevel - smoothedVoiceLevel) * Math.min(releaseSpeed * dt, 1.0);
+        }
+
+        // Clamp very small values to zero to fully freeze when idle
+        if (smoothedVoiceLevel < 0.005) {
+          smoothedVoiceLevel = 0;
+        }
+
+        if (onVoiceDetected) {
+          onVoiceDetected(smoothedVoiceLevel > 0.05);
+        }
+
+        // ─── IDLE = FROZEN, ACTIVE = ANIMATED ────────────────────────
+        if (isActive) {
+          // Accumulate animation time only when active — gives smooth motion
+          const timeSpeed = 1.0 + smoothedVoiceLevel * 2.0;
+          activeTime += dt * timeSpeed;
+
+          // Rotation driven by voice
+          const rotSpeed = smoothedVoiceLevel * maxRotationSpeed * 2.5;
+          currentRot += dt * rotSpeed;
+
+          // Set uniforms for voice-driven animation
+          program.uniforms.hover.value = Math.min(smoothedVoiceLevel * 2.5, 1.0);
+          program.uniforms.hoverIntensity.value = Math.min(smoothedVoiceLevel * maxHoverIntensity, maxHoverIntensity);
+          program.uniforms.voiceScale.value = smoothedVoiceLevel;
+        } else {
+          // IDLE: Freeze everything — orb is completely still
+          // Don't advance activeTime, don't rotate
+          program.uniforms.hover.value = 0;
+          program.uniforms.hoverIntensity.value = 0;
+          program.uniforms.voiceScale.value = smoothedVoiceLevel; // let it decay to 0
+        }
+
+        program.uniforms.iTime.value = activeTime;
         program.uniforms.rot.value = currentRot;
 
         if (rendererInstance && glContext) {
@@ -453,23 +504,24 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
       };
     }
   }, [
-    hue,
     enableVoiceControl,
-    voiceSensitivity,
     maxRotationSpeed,
     maxHoverIntensity,
-    externalVoiceLevel,
-    externalState,
     vert,
-    frag
+    frag,
+    analyzeAudio,
+    initMicrophone,
+    stopMicrophone,
+    onVoiceDetected,
   ]);
 
+  // Handle microphone state changes
   useEffect(() => {
     let isMounted = true;
 
     const handleMicrophoneState = async () => {
       if (enableVoiceControl) {
-        const success = await initMicrophone();
+        await initMicrophone();
         if (!isMounted) return;
       } else {
         stopMicrophone();
@@ -481,7 +533,7 @@ export const VoicePoweredOrb: FC<VoicePoweredOrbProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [enableVoiceControl]);
+  }, [enableVoiceControl, initMicrophone, stopMicrophone]);
 
   return (
     <div

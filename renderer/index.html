@@ -82,89 +82,125 @@
       <button class="banner-settings-btn" id="banner-settings-btn">Configure Keys</button>
     </div>
 
-    <!-- Main Content Area (Centered Chat-First Layout) -->
+    <!-- Main Content Area (View System) -->
     <main class="app-main">
-      <!-- Ambient Companion Status & Orb Header -->
-      <div class="orb-workspace">
-        <div id="orb-mount-root" style="width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"></div>
-        <div class="companion-status" id="companion-status-text" style="display: block;">Click "Start Session" to begin</div>
+      
+      <!-- MAIN SCREEN: ORB HERO -->
+      <div id="view-main" class="app-view view-active">
+        <!-- Ambient Companion Status & Orb Header -->
+        <div class="orb-workspace" id="main-orb-workspace">
+          <div id="orb-mount-root" style="width: 560px; height: 560px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"></div>
+          <div class="companion-status" id="companion-status-text" style="display: block;">Click "Start Session" to begin</div>
+        </div>
+
+        <!-- Right Side Navigation -->
+        <nav class="right-nav-rail">
+          <ul>
+            <li><button class="nav-rail-btn" data-target="conversations">Conversations</button></li>
+            <li><button class="nav-rail-btn" data-target="reminders">Reminders</button></li>
+            <li><button class="nav-rail-btn" data-target="notes">Notes</button></li>
+          </ul>
+        </nav>
       </div>
 
-      <!-- Live Conversation Panel -->
-      <div class="console-panel chat-interface-panel">
-        <div class="panel-header tabs-header">
-          <div class="panel-tabs">
-            <button class="panel-tab-btn active" id="tab-btn-chat">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-              <span>CONVERSATION</span>
-            </button>
-            <button class="panel-tab-btn" id="tab-btn-notes">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-              <span>NOTES & REMINDERS</span>
-            </button>
-          </div>
-          <button class="clear-btn" id="clear-logs-btn">Clear Chat</button>
-        </div>
+      <!-- SUB-VIEWS PANELS -->
+      <div id="view-panels" class="app-view view-hidden">
+        <button class="back-to-home-btn" id="back-to-home-btn" title="Back to Orb">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          <span style="margin-left: 8px; font-weight: 600; font-size: 0.9rem;">BACK TO ORB</span>
+        </button>
         
-        <!-- Tab Content 1: Chat -->
-        <div class="tab-content-wrapper active" id="tab-content-chat">
-          <!-- Conversation Message Area -->
-          <div class="chat-messages" id="chat-messages">
-            <!-- Chat messages render dynamically here -->
-          </div>
-
-          <!-- Debug logs container (hidden by default, toggled via settings) -->
-          <div class="developer-logs-panel hidden" id="developer-logs-panel">
-            <div class="dev-logs-header">DEVELOPER LOGS</div>
-            <div class="developer-hud hidden" id="developer-hud">
-              <div>Personality: <span id="hud-personality" style="color: var(--accent-primary); font-weight: 600;">Meiko</span></div>
-              <div>Voice: <span id="hud-voice" style="color: var(--accent-secondary); font-weight: 600;">Puck</span></div>
-              <div>Prompt Size: <span id="hud-prompt-size" style="font-family: var(--font-mono); color: var(--text-primary);">0 chars</span></div>
-              <div>Memory Entries: <span id="hud-memory-entries" style="font-family: var(--font-mono); color: var(--text-primary);">0</span></div>
-            </div>
-            <div class="log-output" id="log-output">
-              <div class="log-entry system-entry">System ready. Enable Debug Mode in Settings to view console logs.</div>
-            </div>
-          </div>
-
-          <!-- Multiline Input Box Area -->
-          <div class="chat-input-area">
-            <textarea id="chat-textarea" placeholder="Type a message to Meiko..." rows="1" autocomplete="off"></textarea>
-            <div class="input-actions">
-              <button class="chat-btn send-chat-btn" id="chat-send-btn" title="Send Message">
-                <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        <!-- Live Conversation & Notes Panel -->
+        <div class="console-panel chat-interface-panel">
+          <div class="panel-header tabs-header">
+            <div class="panel-tabs">
+              <button class="panel-tab-btn active" id="tab-btn-chat">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <span>CONVERSATION</span>
               </button>
-              <button class="chat-btn mic-chat-btn" id="chat-mic-btn" title="Mute Microphone">
-                <svg id="chat-mic-icon-unmuted" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
-                <svg id="chat-mic-icon-muted" class="hidden" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v1.7a7 7 0 0 0 12 5.06"/><path d="M9.19 3.54A3 3 0 0 1 15 5v3.45"/><path d="M10.38 10.38A3 3 0 0 0 12 12v0a3 3 0 0 0 1.62-.48"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
+              <button class="panel-tab-btn" id="tab-btn-notes">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span>NOTES & REMINDERS</span>
               </button>
             </div>
+            <button class="clear-btn" id="clear-logs-btn">Clear Chat</button>
           </div>
-        </div>
+          
+          <!-- Tab Content 1: Chat -->
+          <div class="tab-content-wrapper active" id="tab-content-chat">
+            <!-- Conversation Message Area -->
+            <div class="chat-messages" id="chat-messages">
+              <!-- Chat messages render dynamically here -->
+            </div>
 
-        <!-- Tab Content 2: Notes & Reminders -->
-        <div class="tab-content-wrapper hidden" id="tab-content-notes" style="padding: 16px;">
-          <div class="notes-reminders-grid">
-            <!-- Notes Section -->
-            <div class="notes-column">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                <h4 style="font-family: var(--font-display); font-size: 0.88rem; font-weight: 700; letter-spacing: 0.8px; color: var(--accent-primary);">SAVED NOTES</h4>
-                <button id="add-note-btn-trigger" style="background: rgba(129, 140, 248, 0.1); border: 1px solid rgba(129, 140, 248, 0.25); color: var(--accent-primary); padding: 5px 12px; border-radius: var(--radius-sm); font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease;">+ New Note</button>
+            <!-- Debug logs container (hidden by default, toggled via settings) -->
+            <div class="developer-logs-panel hidden" id="developer-logs-panel">
+              <div class="dev-logs-header">DEVELOPER LOGS</div>
+              <div class="developer-hud hidden" id="developer-hud">
+                <div>Personality: <span id="hud-personality" style="color: var(--accent-primary); font-weight: 600;">Meiko</span></div>
+                <div>Voice: <span id="hud-voice" style="color: var(--accent-secondary); font-weight: 600;">Puck</span></div>
+                <div>Prompt Size: <span id="hud-prompt-size" style="font-family: var(--font-mono); color: var(--text-primary);">0 chars</span></div>
+                <div>Memory Entries: <span id="hud-memory-entries" style="font-family: var(--font-mono); color: var(--text-primary);">0</span></div>
               </div>
-              <input type="text" id="notes-search-box" placeholder="Search notes..." style="width: 100%; background: var(--bg-input); border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 8px 12px; color: var(--text-primary); font-size: 0.85rem; margin-bottom: 12px; outline: none;">
-              <div id="notes-list-container" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px;">
-                <div style="text-align: center; color: var(--text-dim); margin-top: 30px; font-size: 0.85rem;">No notes saved yet.</div>
+              <div class="log-output" id="log-output">
+                <div class="log-entry system-entry">System ready. Enable Debug Mode in Settings to view console logs.</div>
               </div>
             </div>
 
-            <!-- Reminders Section -->
-            <div class="reminders-column">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                <h4 style="font-family: var(--font-display); font-size: 0.88rem; font-weight: 700; letter-spacing: 0.8px; color: var(--accent-secondary);">ACTIVE REMINDERS</h4>
-                <button id="add-reminder-btn-trigger" style="background: rgba(192, 132, 252, 0.1); border: 1px solid rgba(192, 132, 252, 0.25); color: var(--accent-secondary); padding: 5px 12px; border-radius: var(--radius-sm); font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease;">+ Add Reminder</button>
+            <!-- Multiline Input Box Area -->
+            <div class="chat-input-area">
+              <textarea id="chat-textarea" placeholder="Type a message to Meiko..." rows="1" autocomplete="off"></textarea>
+              <div class="input-actions">
+                <button class="chat-btn send-chat-btn" id="chat-send-btn" title="Send Message">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                </button>
+                <button class="chat-btn mic-chat-btn" id="chat-mic-btn" title="Mute Microphone">
+                  <svg id="chat-mic-icon-unmuted" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
+                  <svg id="chat-mic-icon-muted" class="hidden" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v1.7a7 7 0 0 0 12 5.06"/><path d="M9.19 3.54A3 3 0 0 1 15 5v3.45"/><path d="M10.38 10.38A3 3 0 0 0 12 12v0a3 3 0 0 0 1.62-.48"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
+                </button>
               </div>
-              <div id="reminders-list-container" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px;">
-                <div style="text-align: center; color: var(--text-dim); margin-top: 30px; font-size: 0.85rem;">No active reminders.</div>
+            </div>
+          </div>
+
+          <!-- Tab Content 2: Notes & Reminders (Neumorphism) -->
+          <div class="tab-content-wrapper hidden" id="tab-content-notes" style="padding: 18px;">
+            <div class="notes-reminders-grid">
+              <!-- Notes Section -->
+              <div class="notes-column">
+                <div class="notes-column-header">
+                  <h4>Saved Notes</h4>
+                  <button id="add-note-btn-trigger" class="neu-btn-add notes-add">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    New Note
+                  </button>
+                </div>
+                <div class="neu-search-wrapper">
+                  <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  <input type="text" id="notes-search-box" class="neu-search-input" placeholder="Search notes...">
+                </div>
+                <div id="notes-list-container" class="notes-list-container">
+                  <div class="neu-empty-state">
+                    <span class="empty-icon">📝</span>
+                    No notes saved yet.
+                  </div>
+                </div>
+              </div>
+
+              <!-- Reminders Section -->
+              <div class="reminders-column">
+                <div class="reminders-column-header">
+                  <h4>Active Reminders</h4>
+                  <button id="add-reminder-btn-trigger" class="neu-btn-add reminders-add">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    Add Reminder
+                  </button>
+                </div>
+                <div id="reminders-list-container" class="reminders-list-container">
+                  <div class="neu-empty-state">
+                    <span class="empty-icon">⏰</span>
+                    No active reminders.
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -174,42 +210,66 @@
 
     <!-- Bottom Controls Bar -->
     <footer class="app-footer">
-      <button class="control-btn settings-toggle-btn" id="settings-btn" title="Open Settings">
-        <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+      <button class="liquid-glass-btn control-btn settings-toggle-btn" id="settings-btn" title="Open Settings">
+        <div class="liquid-glass-bg"></div>
+        <div class="liquid-glass-filter"></div>
+        <div class="liquid-glass-content">
+          <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        </div>
       </button>
       
-      <button class="action-btn start-session-btn" id="session-btn">
-        <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
-        <span class="btn-text" id="session-btn-text">Start Session</span>
+      <button class="liquid-glass-btn action-btn start-session-btn" id="session-btn">
+        <div class="liquid-glass-bg"></div>
+        <div class="liquid-glass-filter"></div>
+        <div class="liquid-glass-content">
+          <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
+          <span class="btn-text" id="session-btn-text">Start Session</span>
+        </div>
       </button>
 
-      <button class="control-btn vision-btn" id="webcam-btn" disabled title="Toggle Webcam">
-        <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
-          <circle cx="12" cy="13" r="3"/>
-        </svg>
+      <button class="liquid-glass-btn control-btn vision-btn" id="webcam-btn" disabled title="Toggle Webcam">
+        <div class="liquid-glass-bg"></div>
+        <div class="liquid-glass-filter"></div>
+        <div class="liquid-glass-content">
+          <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+            <circle cx="12" cy="13" r="3"/>
+          </svg>
+        </div>
       </button>
 
-      <button class="control-btn vision-btn" id="screenshare-btn" disabled title="Toggle Screen Share">
-        <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect width="20" height="14" x="2" y="3" rx="2"/>
-          <line x1="8" x2="16" y1="21" y2="21"/>
-          <line x1="12" x2="12" y1="17" y2="21"/>
-        </svg>
+      <button class="liquid-glass-btn control-btn vision-btn" id="screenshare-btn" disabled title="Toggle Screen Share">
+        <div class="liquid-glass-bg"></div>
+        <div class="liquid-glass-filter"></div>
+        <div class="liquid-glass-content">
+          <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="20" height="14" x="2" y="3" rx="2"/>
+            <line x1="8" x2="16" y1="21" y2="21"/>
+            <line x1="12" x2="12" y1="17" y2="21"/>
+          </svg>
+        </div>
       </button>
 
-      <button class="control-btn presentation-btn" id="presentation-btn" title="Presentation Mode">
-        <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
-          <path d="M10 9l5 3-5 3V9z"/>
-          <line x1="8" y1="21" x2="16" y2="21"/>
-          <line x1="12" y1="17" x2="12" y2="21"/>
-        </svg>
+      <button class="liquid-glass-btn control-btn presentation-btn" id="presentation-btn" title="Presentation Mode">
+        <div class="liquid-glass-bg"></div>
+        <div class="liquid-glass-filter"></div>
+        <div class="liquid-glass-content">
+          <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+            <path d="M10 9l5 3-5 3V9z"/>
+            <line x1="8" y1="21" x2="16" y2="21"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+          </svg>
+        </div>
       </button>
 
-      <button class="control-btn mute-btn" id="mute-btn" disabled title="Mute Microphone">
-        <svg id="mic-icon-unmuted" xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
-        <svg id="mic-icon-muted" class="hidden" xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v1.7a7 7 0 0 0 12 5.06"/><path d="M9.19 3.54A3 3 0 0 1 15 5v3.45"/><path d="M10.38 10.38A3 3 0 0 0 12 12v0a3 3 0 0 0 1.62-.48"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
+      <button class="liquid-glass-btn control-btn mute-btn" id="mute-btn" disabled title="Mute Microphone">
+        <div class="liquid-glass-bg"></div>
+        <div class="liquid-glass-filter"></div>
+        <div class="liquid-glass-content">
+          <svg id="mic-icon-unmuted" xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
+          <svg id="mic-icon-muted" class="hidden" xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v1.7a7 7 0 0 0 12 5.06"/><path d="M9.19 3.54A3 3 0 0 1 15 5v3.45"/><path d="M10.38 10.38A3 3 0 0 0 12 12v0a3 3 0 0 0 1.62-.48"/><line x1="12" x2="12" y1="19" x2="22"/></svg>
+        </div>
       </button>
     </footer>
 
@@ -639,10 +699,216 @@
     </div>
   </div>
 
+  <!-- Quick Setup Wizard Modal (First-Run) -->
+  <div class="quick-setup-backdrop hidden" id="quick-setup-backdrop">
+    <div class="quick-setup-modal" id="quick-setup-modal">
+      <div class="quick-setup-header">
+        <h2 id="setup-step-title">Welcome to MEIKO</h2>
+        <p id="setup-step-subtitle">Let's get everything ready. You can change these settings later.</p>
+      </div>
+      
+      <div class="quick-setup-content">
+        <!-- Step 1: Welcome & Profile -->
+        <div class="setup-step active" id="setup-step-1">
+          <div class="settings-group">
+            <label for="setup-name">Preferred Name</label>
+            <input type="text" id="setup-name" placeholder="What should I call you?">
+          </div>
+          <div class="settings-group">
+            <label for="setup-language">Preferred Language</label>
+            <select id="setup-language">
+              <option value="tenglish" selected>Tenglish (Telugu + English)</option>
+              <option value="english">English</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Step 2: Gemini (Required) -->
+        <div class="setup-step hidden" id="setup-step-2">
+          <div class="settings-group">
+            <label>Google Gemini API Key (Required)</label>
+            <p style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 8px;">Required for core AI functionality.</p>
+            <div class="input-with-button-row">
+              <input type="password" id="setup-gemini-key" placeholder="Enter Gemini API Key..." autocomplete="off">
+              <button type="button" class="test-key-btn" id="setup-test-gemini-btn">Test Connection</button>
+            </div>
+            <div class="key-status-indicator" id="setup-gemini-status"></div>
+            <div style="margin-top: 8px;">
+              <button class="help-link-btn" id="setup-help-gemini-btn" style="background: none; border: none; color: var(--accent-primary); cursor: pointer; text-decoration: underline; font-size: 0.85rem;">How do I get this?</button>
+              <div class="setup-help-box hidden" id="setup-help-gemini-box" style="margin-top: 8px; font-size: 0.85rem; background: rgba(255,255,255,0.05); padding: 10px; border-radius: 6px;">
+                <ol style="margin-left: 20px; color: var(--text-secondary);">
+                  <li>Open Google's Gemini AI Studio page.</li>
+                  <li>Sign in with your Google account.</li>
+                  <li>Create an API key.</li>
+                  <li>Copy the key and paste it here.</li>
+                </ol>
+                <button class="save-settings-btn" onclick="window.electronAPI.openExternal('https://aistudio.google.com/app/apikey')" style="margin-top: 8px; padding: 4px 12px; font-size: 0.8rem;">Open Google AI Studio</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Serper (Optional) -->
+        <div class="setup-step hidden" id="setup-step-3">
+          <div class="settings-group">
+            <label>Google Serper API Key (Optional)</label>
+            <p style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 8px;">Used for web search and research.</p>
+            <div class="input-with-button-row">
+              <input type="password" id="setup-serper-key" placeholder="Enter Serper API Key..." autocomplete="off">
+              <button type="button" class="test-key-btn" id="setup-test-serper-btn">Test Connection</button>
+            </div>
+            <div class="key-status-indicator" id="setup-serper-status"></div>
+            <div style="margin-top: 8px; display: flex; justify-content: space-between;">
+              <button class="help-link-btn" id="setup-help-serper-btn" style="background: none; border: none; color: var(--accent-primary); cursor: pointer; text-decoration: underline; font-size: 0.85rem;">How do I get this?</button>
+              <button class="help-link-btn" id="setup-skip-serper-btn" style="background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 0.85rem;">Skip for now</button>
+            </div>
+            <div class="setup-help-box hidden" id="setup-help-serper-box" style="margin-top: 8px; font-size: 0.85rem; background: rgba(255,255,255,0.05); padding: 10px; border-radius: 6px;">
+              <ol style="margin-left: 20px; color: var(--text-secondary);">
+                <li>Open the Serper website.</li>
+                <li>Create an account and sign in.</li>
+                <li>Create a new API key in the dashboard.</li>
+                <li>Copy the key and paste it here.</li>
+              </ol>
+              <button class="save-settings-btn" onclick="window.electronAPI.openExternal('https://serper.dev/')" style="margin-top: 8px; padding: 4px 12px; font-size: 0.8rem;">Open Serper</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 4: OpenWeather (Optional) -->
+        <div class="setup-step hidden" id="setup-step-4">
+          <div class="settings-group">
+            <label>OpenWeather API Key (Optional)</label>
+            <p style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 8px;">Used for real-time weather information.</p>
+            <div class="input-with-button-row">
+              <input type="password" id="setup-weather-key" placeholder="Enter OpenWeather API Key..." autocomplete="off">
+              <button type="button" class="test-key-btn" id="setup-test-weather-btn">Test Connection</button>
+            </div>
+            <div class="key-status-indicator" id="setup-weather-status"></div>
+            <div style="margin-top: 8px; display: flex; justify-content: space-between;">
+              <button class="help-link-btn" id="setup-help-weather-btn" style="background: none; border: none; color: var(--accent-primary); cursor: pointer; text-decoration: underline; font-size: 0.85rem;">How do I get this?</button>
+              <button class="help-link-btn" id="setup-skip-weather-btn" style="background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 0.85rem;">Skip for now</button>
+            </div>
+            <div class="setup-help-box hidden" id="setup-help-weather-box" style="margin-top: 8px; font-size: 0.85rem; background: rgba(255,255,255,0.05); padding: 10px; border-radius: 6px;">
+              <ol style="margin-left: 20px; color: var(--text-secondary);">
+                <li>Create an OpenWeather account.</li>
+                <li>Sign in and open the API Keys section.</li>
+                <li>Create a new API key.</li>
+                <li>Copy the key and paste it here.</li>
+              </ol>
+              <button class="save-settings-btn" onclick="window.electronAPI.openExternal('https://home.openweathermap.org/api_keys')" style="margin-top: 8px; padding: 4px 12px; font-size: 0.8rem;">Open OpenWeather</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 5: Review & Finish -->
+        <div class="setup-step hidden" id="setup-step-5">
+          <div class="settings-group" style="margin-bottom: 15px;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+              <span>Profile</span>
+              <span style="color: var(--status-success);">✓ Configured</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+              <span>Gemini</span>
+              <span id="review-gemini-status" style="color: var(--status-success);">✓ Connected</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+              <span>Serper</span>
+              <span id="review-serper-status" style="color: var(--text-dim);">○ Not configured</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+              <span>OpenWeather</span>
+              <span id="review-weather-status" style="color: var(--text-dim);">○ Not configured</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="quick-setup-actions" style="margin-top: 20px; display: flex; justify-content: space-between;">
+        <button class="tool-modal-btn cancel hidden" id="setup-back-btn">Back</button>
+        <button class="tool-modal-btn confirm" id="setup-next-btn">Get Started</button>
+      </div>
+    </div>
+  </div>
+
   <!-- VoicePoweredOrb React Bundle -->
   <script src="dist/orb-bundle.js"></script>
   <!-- Knowledge Graph Visualizer -->
   <script src="ui/graph_visualizer.js"></script>
+  
+  <!-- View Routing Script -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const viewMain = document.getElementById('view-main');
+      const viewPanels = document.getElementById('view-panels');
+      
+      const navBtns = document.querySelectorAll('.nav-rail-btn');
+      const backBtn = document.getElementById('back-to-home-btn');
+      
+      const tabBtnChat = document.getElementById('tab-btn-chat');
+      const tabBtnNotes = document.getElementById('tab-btn-notes');
+
+      function switchView(target) {
+        if (target === 'main') {
+          viewPanels.classList.remove('view-active');
+          viewPanels.classList.add('view-hidden');
+          viewMain.classList.remove('view-hidden');
+          viewMain.classList.add('view-active');
+        } else {
+          viewMain.classList.remove('view-active');
+          viewMain.classList.add('view-hidden');
+          viewPanels.classList.remove('view-hidden');
+          viewPanels.classList.add('view-active');
+          
+          if (target === 'conversations' && tabBtnChat) {
+            tabBtnChat.click();
+          } else if ((target === 'notes' || target === 'reminders') && tabBtnNotes) {
+            tabBtnNotes.click();
+            // Optional: focus logic for notes/reminders
+            setTimeout(() => {
+              if (target === 'notes') {
+                const searchBox = document.getElementById('notes-search-box');
+                if (searchBox) searchBox.focus();
+              }
+            }, 100);
+          }
+        }
+      }
+
+      navBtns.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const target = e.currentTarget.getAttribute('data-target');
+          switchView(target);
+        });
+      });
+
+      if (backBtn) {
+        backBtn.addEventListener('click', () => {
+          switchView('main');
+        });
+      }
+    });
+  </script>
+
+  <svg class="hidden" style="display: none;">
+    <defs>
+      <filter
+        id="container-glass"
+        x="0%"
+        y="0%"
+        width="100%"
+        height="100%"
+        colorInterpolationFilters="sRGB"
+      >
+        <feTurbulence type="fractalNoise" baseFrequency="0.05 0.05" numOctaves="1" seed="1" result="turbulence" />
+        <feGaussianBlur in="turbulence" stdDeviation="2" result="blurredNoise" />
+        <feDisplacementMap in="SourceGraphic" in2="blurredNoise" scale="70" xChannelSelector="R" yChannelSelector="B" result="displaced" />
+        <feGaussianBlur in="displaced" stdDeviation="4" result="finalBlur" />
+        <feComposite in="finalBlur" in2="finalBlur" operator="over" />
+      </filter>
+    </defs>
+  </svg>
+
   <!-- Bootstrapping with main Javascript file -->
   <script type="module" src="app.js"></script>
 </body>

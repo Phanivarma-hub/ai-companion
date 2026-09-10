@@ -9,8 +9,10 @@ from research import search_provider, scrapling_engine, content_cleaner, source_
 from memory.memory_classifier import call_gemini_api
 from notes.note_manager import save_markdown_note
 
-DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+from path_utils import get_data_dir, atomic_write_json
+from pathlib import Path
 
+DATA_DIR = str(get_data_dir())
 def generate_news_digest(topic: str, period: str = "24h") -> Dict[str, Any]:
     """
     Builds a news digest for a given topic.
@@ -167,8 +169,7 @@ def generate_news_digest(topic: str, period: str = "24h") -> Dict[str, Any]:
             with open(history_file, "r", encoding="utf-8") as f:
                 history = json.load(f)
         history.append(history_entry)
-        with open(history_file, "w", encoding="utf-8") as f:
-            json.dump(history, f, indent=2)
+        atomic_write_json(Path(history_file), history)
     except Exception as e:
         print(f"[!] Failed to write research history: {str(e)}")
 

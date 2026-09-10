@@ -23,8 +23,13 @@ class ConfigManager:
         self.reload()
 
     def _load_defaults(self):
-        current_dir = os.path.dirname(os.path.abspath(__file__))
-        defaults_path = os.path.join(current_dir, "defaults.json")
+        if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
+            base_path = sys._MEIPASS
+            defaults_path = os.path.join(base_path, "config", "defaults.json")
+        else:
+            current_dir = os.path.dirname(os.path.abspath(__file__))
+            defaults_path = os.path.join(current_dir, "defaults.json")
+            
         if os.path.exists(defaults_path):
             try:
                 with open(defaults_path, "r", encoding="utf-8") as f:
@@ -175,10 +180,27 @@ class ConfigManager:
 
     def save(self):
         with self.lock:
-            return self._save_unlocked()
+            is_prod = os.environ.get("MEIKO_PROD") == "1"
+            if is_prod:
+                # In production, sensitive keys are managed by Electron's safeStorage
+                sensitive_keys = ["gemini_api_key", "serper_api_key", "google_client_id", "google_client_secret", "open_weather_api_key"]
+                original_settings = dict(self.settings)
+                
+                for k in sensitive_keys:
+                    if k in self.settings:
+                        del self.settings[k]
+                
+                result = self._save_unlocked()
+                self.settings = original_settings
+                return result
+            else:
+                return self._save_unlocked()
 
     def get(self, key):
-        # Future Hook: Decryption hook can be injected here for security phase
+        # 1. Prioritize Environment Variables (Secure production flow passed by Electron)
+        env_val = os.environ.get(key.upper())
+        if env_val:
+            return env_val
         return self.settings.get(key, self.defaults.get(key))
 
     def set(self, key, value):

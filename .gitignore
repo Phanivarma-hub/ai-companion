@@ -23,3 +23,6 @@ backend/credentials/
 backend/config/settings.json
 backend/config/settings.backup.json
 backend/config/.env.backup
+
+# Personal Memory and Data
+backend/data/
