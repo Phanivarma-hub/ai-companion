@@ -5,10 +5,12 @@
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
+    "verify:build": "node scripts/verify-build.js",
+    "prepare:chromium": "node scripts/prepare-chromium.js",
     "build:orb": "vite build",
     "build:backend": "node scripts/build-backend.js",
     "build:electron": "electron-builder",
-    "build": "npm run build:orb && npm run build:backend && npm run build:electron"
+    "build": "npm run verify:build && npm run prepare:chromium && npm run build:orb && npm run build:backend && npm run build:electron"
   },
   "build": {
     "appId": "com.meiko.app",
@@ -16,6 +18,13 @@
     "directories": {
       "output": "dist"
     },
+    "files": [
+      "electron/**/*",
+      "renderer/**/*",
+      "!renderer/**/*.ts",
+      "!renderer/**/*.tsx",
+      "package.json"
+    ],
     "win": {
       "target": "portable"
     },
@@ -26,6 +35,11 @@
       {
         "from": "backend/dist/meiko-backend",
         "to": "meiko-backend",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "build-resources/playwright",
+        "to": "playwright",
         "filter": ["**/*"]
       }
     ]

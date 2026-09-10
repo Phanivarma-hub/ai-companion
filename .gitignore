@@ -13,6 +13,9 @@ client_secret_*.json
 .gemini/
 dist/
 build/
+build-resources/
+backend/dist/
+backend/build/
 
 # Python cache
 __pycache__/

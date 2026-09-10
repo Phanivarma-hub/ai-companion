@@ -25,9 +25,10 @@ backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if backend_dir not in sys.path:
     sys.path.append(backend_dir)
 
-from path_utils import get_data_dir
+from path_utils import get_data_dir, get_browser_data_dir, get_bundled_chromium_path
 
 DATA_DIR = get_data_dir()
+BROWSER_DATA_DIR = get_browser_data_dir()
 SCREENSHOTS_DIR = DATA_DIR / "browser_screenshots"
 DOWNLOADS_DIR = DATA_DIR / "downloads"
 
@@ -125,8 +126,13 @@ class BrowserWorkerThread(threading.Thread):
         try:
             if self.context:
                 self.context.close()
+                self.context = None
             if self.browser:
-                self.browser.close()
+                try:
+                    self.browser.close()
+                except Exception:
+                    pass
+                self.browser = None
             if hasattr(self, "playwright_context_manager") and self.playwright_context_manager:
                 self.playwright_context_manager.__exit__(None, None, None)
         except Exception as e:
@@ -164,14 +170,23 @@ class BrowserManager:
 
     def _internal_launch(self, headless: Optional[bool] = None) -> Dict[str, Any]:
         """Internal runner executed on worker thread."""
-        if self.worker.browser and self.worker.browser.is_connected() and self.worker.active_page:
+        is_running = False
+        try:
+            if self.worker.context:
+                pages = getattr(self.worker.context, "pages", [])
+                if pages and self.worker.active_page and not self.worker.active_page.is_closed():
+                    is_running = True
+        except Exception:
+            is_running = False
+
+        if is_running:
             return {
                 "success": True,
                 "message": "Browser is already running.",
                 "state": self.get_state()
             }
 
-        # Resolve headless configuration
+        # Resolve headless configuration (defaulting to False for visible headed mode)
         if headless is None:
             config_val = config_manager.get("browser_headless")
             headless = bool(config_val) if config_val is not None else False
@@ -180,23 +195,30 @@ class BrowserManager:
         viewport_h = int(config_manager.get("browser_viewport_height") or 720)
         default_timeout = int(config_manager.get("browser_timeout") or 30000)
 
-        # Launch Chromium
-        self.worker.browser = self.worker.playwright.chromium.launch(
-            headless=headless,
-            args=[
+        # Check for bundled Chromium executable
+        bundled_chromium = get_bundled_chromium_path()
+        launch_kwargs = {
+            "headless": headless,
+            "args": [
                 "--disable-blink-features=AutomationControlled",
                 "--no-sandbox",
                 "--disable-infobars"
             ]
-        )
+        }
+        if bundled_chromium:
+            logger.info(f"Using bundled Chromium executable: {bundled_chromium}")
+            launch_kwargs["executable_path"] = str(bundled_chromium)
 
-        # Create isolated browser context with realistic viewport and user agent
-        self.worker.context = self.worker.browser.new_context(
+        # Launch Chromium with persistent browser context for persistent logins, cookies & sessions
+        self.worker.context = self.worker.playwright.chromium.launch_persistent_context(
+            user_data_dir=str(BROWSER_DATA_DIR),
             viewport={"width": viewport_w, "height": viewport_h},
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
             ignore_https_errors=True,
-            accept_downloads=True
+            accept_downloads=True,
+            **launch_kwargs
         )
+        self.worker.browser = getattr(self.worker.context, "browser", None)
         self.worker.context.set_default_timeout(default_timeout)
 
         # Tab handling listener
@@ -208,14 +230,18 @@ class BrowserManager:
 
         self.worker.context.on("page", on_page_created)
 
-        # Create primary tab
-        self.worker.active_page = self.worker.context.new_page()
-        self.worker.pages = [self.worker.active_page]
+        # Attach to primary tab
+        if self.worker.context.pages:
+            self.worker.active_page = self.worker.context.pages[0]
+            self.worker.pages = list(self.worker.context.pages)
+        else:
+            self.worker.active_page = self.worker.context.new_page()
+            self.worker.pages = [self.worker.active_page]
 
         self.worker.state["is_open"] = True
-        self.worker.state["current_url"] = "about:blank"
+        self.worker.state["current_url"] = self.worker.active_page.url or "about:blank"
         self.worker.state["title"] = "New Tab"
-        self.worker.state["tabs"] = 1
+        self.worker.state["tabs"] = len(self.worker.pages)
         self.worker.state["active_tab_index"] = 0
 
         return {
@@ -230,7 +256,14 @@ class BrowserManager:
 
     def _internal_get_page(self):
         """Ensures an active page exists on the worker thread."""
-        if not self.worker.browser or not self.worker.browser.is_connected():
+        is_alive = False
+        try:
+            if self.worker.context:
+                is_alive = len(self.worker.context.pages) > 0
+        except Exception:
+            is_alive = False
+
+        if not is_alive or not self.worker.active_page or self.worker.active_page.is_closed():
             self._internal_launch()
 
         if not self.worker.active_page or self.worker.active_page.is_closed():

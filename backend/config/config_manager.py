@@ -134,6 +134,8 @@ class ConfigManager:
                                 env_settings["google_client_id"] = v
                             elif k == "google_client_secret":
                                 env_settings["google_client_secret"] = v
+                            elif k == "open_weather_api_key":
+                                env_settings["open_weather_api_key"] = v
                             elif k == "dev_reload":
                                 env_settings["developer_mode"] = v.lower() == "true"
                 print(f"[*] ConfigManager: Migrated keys: {list(env_settings.keys())}")

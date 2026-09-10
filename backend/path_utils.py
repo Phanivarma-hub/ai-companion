@@ -102,3 +102,47 @@ def migrate_repository_data():
     except Exception as e:
         print(f"[!] Error migrating data: {e}")
 
+def get_meiko_data_dir() -> Path:
+    """Canonical alias for get_data_dir() returning %LOCALAPPDATA%/MEIKO."""
+    return get_data_dir()
+
+def get_browser_data_dir() -> Path:
+    """
+    Returns the persistent browser profile directory in %LOCALAPPDATA%/MEIKO/browser-data.
+    Preserves cookies, session credentials, and local storage across companion restarts.
+    """
+    browser_dir = get_data_dir() / "browser-data"
+    os.makedirs(browser_dir, exist_ok=True)
+    return browser_dir
+
+def get_bundled_chromium_path():
+    """
+    Resolves the bundled Chromium browser executable when running in packaged Electron mode,
+    or returns None in development to allow Playwright to use its standard discovery.
+
+    Directory hierarchy in packaged Electron:
+    resources/
+        meiko-backend/meiko-backend.exe
+        playwright/chromium/chrome.exe (or chrome-win64/chrome.exe)
+    """
+    # 1. Check explicit environment override
+    env_chromium = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE")
+    if env_chromium and os.path.exists(env_chromium):
+        return Path(env_chromium)
+
+    # 2. In packaged mode (PyInstaller), check relative to resources folder
+    if getattr(sys, "frozen", False):
+        exe_path = Path(sys.executable).resolve()
+        # meiko-backend.exe is in resources/meiko-backend/
+        resources_dir = exe_path.parent.parent
+        candidates = [
+            resources_dir / "playwright" / "chromium" / "chrome.exe",
+            resources_dir / "playwright" / "chromium" / "chrome-win64" / "chrome.exe",
+            resources_dir / "playwright" / "chrome-win64" / "chrome.exe",
+        ]
+        for candidate in candidates:
+            if candidate.exists():
+                return candidate
+
+    return None
+

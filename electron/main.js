@@ -159,7 +159,7 @@ function pollBackendHealth(callback, attempt = 1) {
   });
 
   function retry() {
-    if (attempt > 40) {
+    if (attempt > 60) {
       callback(false);
     } else {
       setTimeout(() => pollBackendHealth(callback, attempt + 1), 1000);
@@ -182,13 +182,14 @@ function startHealthCheckPoll() {
     } else {
       console.error('Backend health check timed out.');
       // Show user-friendly dialog if possible or log
-      if (splashWindow) {
+      if (splashWindow && !splashWindow.isDestroyed()) {
         splashWindow.webContents.executeJavaScript(`
-          if (document.getElementById('status-msg')) {
-            document.getElementById('status-msg').innerText = 'Fatal Error: Backend failed to start. Ensure Python is installed and run npm start again.';
-            document.getElementById('status-msg').style.color = '#ef4444';
+          const el = document.getElementById('status-msg');
+          if (el) {
+            el.innerText = 'Backend failed to start. Check %LOCALAPPDATA%\\\\MEIKO\\\\logs\\\\backend.log';
+            el.style.color = '#ef4444';
           }
-        `);
+        `).catch(() => {});
       }
     }
   });
@@ -389,7 +390,14 @@ ipcMain.on('log-renderer', (event, level, message) => {
   const logMsg = `[Renderer][${level.toUpperCase()}][${new Date().toISOString()}] ${message}`;
   console.log(logMsg);
   try {
-    const logFilePath = path.join(appRoot, 'logs', 'app.log');
+    const isPackaged = app ? app.isPackaged : false;
+    const logsDir = isPackaged
+      ? path.join(process.env.LOCALAPPDATA || (process.env.USERPROFILE ? path.join(process.env.USERPROFILE, 'AppData', 'Local') : ''), 'MEIKO', 'logs')
+      : path.join(appRoot, 'logs');
+    if (!fs.existsSync(logsDir)) {
+      fs.mkdirSync(logsDir, { recursive: true });
+    }
+    const logFilePath = path.join(logsDir, 'app.log');
     fs.appendFileSync(logFilePath, logMsg + '\n');
   } catch (err) {
     console.error('Failed to write renderer log to app.log:', err);

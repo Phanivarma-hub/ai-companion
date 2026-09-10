@@ -97,16 +97,48 @@ class BackendManager {
     }
   }
 
+  getLogsDir() {
+    const isPackaged = app ? app.isPackaged : false;
+    if (isPackaged) {
+      const localAppData = process.env.LOCALAPPDATA || (process.env.USERPROFILE ? path.join(process.env.USERPROFILE, 'AppData', 'Local') : '');
+      return path.join(localAppData, 'MEIKO', 'logs');
+    }
+    return path.join(this.appRoot, 'logs');
+  }
+
   start() {
+    this.logsDir = this.getLogsDir();
+
     // Ensure logs directory exists
-    if (!fs.existsSync(this.logsDir)) {
-      fs.mkdirSync(this.logsDir, { recursive: true });
+    try {
+      if (!fs.existsSync(this.logsDir)) {
+        fs.mkdirSync(this.logsDir, { recursive: true });
+      }
+    } catch (err) {
+      console.error('Failed to create logs directory:', err);
     }
 
-    const logStream = fs.createWriteStream(path.join(this.logsDir, 'backend.log'), { flags: 'a' });
-    const appLogStream = fs.createWriteStream(path.join(this.logsDir, 'app.log'), { flags: 'a' });
+    let logStream = null;
+    let appLogStream = null;
+    try {
+      logStream = fs.createWriteStream(path.join(this.logsDir, 'backend.log'), { flags: 'a' });
+      appLogStream = fs.createWriteStream(path.join(this.logsDir, 'app.log'), { flags: 'a' });
+      logStream.on('error', (e) => console.error('logStream error:', e));
+      appLogStream.on('error', (e) => console.error('appLogStream error:', e));
+    } catch (err) {
+      console.error('Failed to create log write streams:', err);
+    }
 
-    appLogStream.write(`[${new Date().toISOString()}] Starting backend manager...\n`);
+    const writeAppLog = (msg) => {
+      console.log(msg);
+      if (appLogStream) {
+        try {
+          appLogStream.write(`[${new Date().toISOString()}] ${msg}\n`);
+        } catch (e) {}
+      }
+    };
+
+    writeAppLog('Starting backend manager...');
 
     // Make room on port 8000 before starting
     this.killProcessOnPort(8000, appLogStream);
@@ -147,16 +179,18 @@ class BackendManager {
       // In production, run the bundled executable
       command = path.join(process.resourcesPath, 'meiko-backend', 'meiko-backend.exe');
       if (!fs.existsSync(command)) {
-        appLogStream.write(`[ERROR] Bundled backend not found at ${command}\n`);
+        writeAppLog(`[ERROR] Bundled backend not found at ${command}`);
       } else {
-        appLogStream.write(`[${new Date().toISOString()}] Launching bundled backend: ${command}\n`);
+        writeAppLog(`Launching bundled backend: ${command}`);
       }
       cwd = path.join(process.resourcesPath, 'meiko-backend');
     } else {
       command = this.detectPython();
       args = ['main.py'];
-      appLogStream.write(`[${new Date().toISOString()}] Detected Python: ${command}\n`);
+      writeAppLog(`Detected Python: ${command}`);
     }
+
+    const bundledChromium = isPackaged ? path.join(process.resourcesPath, 'playwright', 'chromium', 'chrome.exe') : '';
 
     this.backendProcess = spawn(command, args, {
       cwd: cwd,
@@ -164,12 +198,15 @@ class BackendManager {
         ...process.env, 
         ...secureEnv,
         PYTHONUNBUFFERED: '1',
-        MEIKO_PROD: isPackaged ? '1' : '0'
+        MEIKO_PROD: isPackaged ? '1' : '0',
+        PLAYWRIGHT_CHROMIUM_EXECUTABLE: bundledChromium
       }
     });
 
-    this.backendProcess.stdout.pipe(logStream);
-    this.backendProcess.stderr.pipe(logStream);
+    if (logStream) {
+      this.backendProcess.stdout.pipe(logStream);
+      this.backendProcess.stderr.pipe(logStream);
+    }
 
     // Also pipe to the parent terminal so the user can see backend logs directly
     this.backendProcess.stdout.on('data', (data) => {
@@ -180,11 +217,11 @@ class BackendManager {
     });
 
     this.backendProcess.on('error', (err) => {
-      appLogStream.write(`[${new Date().toISOString()}] Backend process start error: ${err.message}\n`);
+      writeAppLog(`Backend process start error: ${err.message}`);
     });
 
     this.backendProcess.on('exit', (code, signal) => {
-      appLogStream.write(`[${new Date().toISOString()}] Backend process exited with code ${code} and signal ${signal}\n`);
+      writeAppLog(`Backend process exited with code ${code} and signal ${signal}`);
       this.backendProcess = null;
     });
 
